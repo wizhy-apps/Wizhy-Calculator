@@ -8,8 +8,8 @@
 | Field | Value |
 | :--- | :--- |
 | **App Name** | Wizhy Calculator |
-| **Application ID / Namespace** | `in.wizhy.calculator` (source namespace currently `com.example`) |
-| **GitHub Repository** | `https://github.com/wizhy-studio/Wizhy-Calculator` |
+| **Application ID / Namespace** | `in.wizhy.calculator` |
+| **GitHub Repository** | `https://github.com/wizhy-apps/Wizhy-Calculator` |
 | **Active Branch** | `main` |
 | **Version / SDKs** | `1.0` • `minSdk = 24`, `compileSdk = 36`, `targetSdk = 36` |
 | **Status** | In Progress |
@@ -24,7 +24,7 @@
 ---
 
 ## 3. Repository & Package Map
-Source root: `app/src/main/java/com/example/`
+Source root: `app/src/main/java/in/wizhy/calculator/`
 
 | Package | Responsibility |
 | :--- | :--- |

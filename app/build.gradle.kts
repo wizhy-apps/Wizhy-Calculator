@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "in.wizhy.calculator"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {

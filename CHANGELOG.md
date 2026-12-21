@@ -4,6 +4,21 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Fix Crash When Typing With Movable Expression Cursor
+
+### Summary
+Fixed `IllegalArgumentException: offset(2) is out of bounds [0, 1]` inside `CalculatorDisplay` when typing quickly before `onTextLayout` updated the cached `TextLayoutResult`.
+
+### Bugs Fixed
+- Clamped `safeIndex = clampedCursor.coerceIn(0, layout.layoutInput.text.length)` before calling `layout.getCursorRect(safeIndex)` in `CalculatorScreen.kt`.
+- Clamped tapped cursor offset to `0..exprText.length` inside `detectTapGestures`.
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 38s`**.
+- Installed on `SM_M515F` (`10.216.171.78:35827`), cleared app data/cache (`pm clear`), launched `in.wizhy.calculator/.MainActivity` (PID `10125`), and verified **0 crashes** in `logcat -b crash`.
+
+---
+
 ## [2026-12-22] — Movable Expression Cursor & Multi-Style Light Themes (Warm Gray + Pure Cream)
 
 ### Summary

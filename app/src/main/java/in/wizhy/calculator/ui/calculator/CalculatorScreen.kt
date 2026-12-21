@@ -667,7 +667,7 @@ private fun CalculatorDisplay(
               detectTapGestures { offset ->
                 val layout = exprTextLayout ?: return@detectTapGestures
                 val tappedOffset = layout.getOffsetForPosition(offset)
-                onCursorPositionChange(tappedOffset)
+                onCursorPositionChange(tappedOffset.coerceIn(0, exprText.length))
               }
             },
         ) {
@@ -683,11 +683,14 @@ private fun CalculatorDisplay(
             onTextLayout = { exprTextLayout = it },
           )
           if (!isEvaluated) {
+            val layout = exprTextLayout
             val cursorX =
-              exprTextLayout
-                ?.getCursorRect(clampedCursor)
-                ?.left
-                ?: with(density) { 0.dp.toPx() }
+              if (layout != null) {
+                val safeIndex = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
+                layout.getCursorRect(safeIndex).left
+              } else {
+                0f
+              }
             val cursorHeightDp = (exprFontSize * 0.92f).dp
             val lineCenterOffsetY =
               with(density) {

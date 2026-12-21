@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -74,9 +75,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -313,106 +316,19 @@ fun CalculatorScreen(
         val sciUtilityTopPx = sciTopAreaBottomY - sciUtilityH
         val utilityTopAreaHeightDp = with(density) { basicTopAreaBottomY.coerceAtLeast(1f).toDp() }
 
-        // Full-width tinted upper backdrop (gray in Dark mode, soft sky blue in Light mode)
+        // Full-width tinted upper backdrop (gray in Dark mode, Warm Gray / Pure Cream in Light mode)
         // Covers the ENTIRE area from top edge down to right below the 4 utility buttons.
         Box(
           modifier =
             Modifier.fillMaxWidth()
               .height(utilityTopAreaHeightDp)
               .align(Alignment.TopCenter)
-              .graphicsLayer {
-                translationY = sciProgressState.value * topAreaShiftPx
-              }
+              .zIndex(0f)
+              .offset { IntOffset(0, (sciProgressState.value * topAreaShiftPx).roundToInt()) }
               .background(WizhyTheme.colors.utilityStripBg),
         )
 
-        // Frameless Display inside the tinted upper area: GPU-only vertical glide
-        CalculatorDisplay(
-          state = state,
-          onCopy = ::copyResult,
-          onCursorPositionChange = viewModel::onCursorPositionChange,
-          modifier =
-            Modifier.fillMaxWidth()
-              .height(displayHeightDp)
-              .align(Alignment.TopEnd)
-              .padding(horizontal = 12.dp)
-              .graphicsLayer {
-                translationY = (1f - sciProgressState.value) * (sciUtilityTopPx - basicUtilityTopPx) * -1f
-              },
-        )
-
-        // 4-Key Utility Row sitting directly inside the tinted upper area (no separate boxes).
-        // Sized at exactly 75% of the keypad key height below.
-        Row(
-          modifier =
-            Modifier.fillMaxWidth()
-              .height(with(density) { basicUtilityH.coerceAtLeast(44f).toDp() })
-              .align(Alignment.TopCenter)
-              .padding(horizontal = 12.dp)
-              .graphicsLayer {
-                val p = sciProgressState.value
-                val targetScale = if (basicUtilityH > 0f) sciUtilityH / basicUtilityH else 1f
-                transformOrigin = TransformOrigin(0.5f, 1f)
-                val s = lerp(1f, targetScale, p)
-                scaleX = s
-                scaleY = s
-                translationY = lerp(basicUtilityTopPx, sciUtilityTopPx + (sciUtilityH - basicUtilityH), p)
-              },
-          horizontalArrangement = Arrangement.SpaceEvenly,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          UtilityStripAction(
-            contentDescription = "History",
-            onClick = { tap(onOpenHistory) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.History,
-              contentDescription = "History",
-              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-              modifier = Modifier.size(26.dp),
-            )
-          }
-          UtilityStripAction(
-            contentDescription = "Toggle sign",
-            onClick = { tap(viewModel::onToggleSign) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          ) {
-            Text(
-              text = "±",
-              fontSize = 25.sp,
-              fontWeight = FontWeight.Medium,
-              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-            )
-          }
-          UtilityStripAction(
-            contentDescription = "Smart brackets",
-            onClick = { tap(viewModel::onSmartParenthesis) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          ) {
-            Text(
-              text = "( )",
-              fontSize = 22.sp,
-              fontWeight = FontWeight.Medium,
-              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-            )
-          }
-          UtilityStripAction(
-            contentDescription = "Copy result",
-            onClick = { tap(::copyResult) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.ContentCopy,
-              contentDescription = "Copy result",
-              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-              modifier = Modifier.size(24.dp),
-            )
-          }
-        }
-
-        // Zero-recomposition GPU morph Layout: every key is measured ONCE at its fixed size
-        // and smoothly translated, scaled, and faded inside placeWithLayer!
+        // Zero-recomposition GPU morph Layout (zIndex 1f — strictly BELOW display & utility row!)
         Layout(
           content = {
             keys.forEach { spec ->
@@ -514,6 +430,98 @@ fun CalculatorScreen(
                 }
               }
             }
+          }
+        }
+
+        // Frameless Display inside the tinted upper area (placed AFTER keypad Layout for reliable taps!)
+        CalculatorDisplay(
+          state = state,
+          onCopy = ::copyResult,
+          onCursorPositionChange = viewModel::onCursorPositionChange,
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(displayHeightDp)
+              .align(Alignment.TopEnd)
+              .zIndex(2f)
+              .padding(horizontal = 12.dp)
+              .offset {
+                val dy = (1f - sciProgressState.value) * (sciUtilityTopPx - basicUtilityTopPx) * -1f
+                IntOffset(0, dy.roundToInt())
+              },
+        )
+
+        // 4-Key Utility Row sitting directly inside the tinted upper area (no separate boxes).
+        // Uses Modifier.offset + zIndex(3f) so every single tap hits immediately on the first click!
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(with(density) { basicUtilityH.coerceAtLeast(44f).toDp() })
+              .align(Alignment.TopCenter)
+              .zIndex(3f)
+              .padding(horizontal = 12.dp)
+              .offset {
+                val p = sciProgressState.value
+                val y = lerp(basicUtilityTopPx, sciUtilityTopPx + (sciUtilityH - basicUtilityH), p)
+                IntOffset(0, y.roundToInt())
+              }
+              .graphicsLayer {
+                val p = sciProgressState.value
+                val targetScale = if (basicUtilityH > 0f) sciUtilityH / basicUtilityH else 1f
+                transformOrigin = TransformOrigin(0.5f, 1f)
+                val s = lerp(1f, targetScale, p)
+                scaleX = s
+                scaleY = s
+              },
+          horizontalArrangement = Arrangement.SpaceEvenly,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          UtilityStripAction(
+            contentDescription = "History",
+            onClick = { tap(onOpenHistory) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.History,
+              contentDescription = "History",
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              modifier = Modifier.size(26.dp),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Toggle sign",
+            onClick = { tap(viewModel::onToggleSign) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+          ) {
+            Text(
+              text = "±",
+              fontSize = 25.sp,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Smart brackets",
+            onClick = { tap(viewModel::onSmartParenthesis) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+          ) {
+            Text(
+              text = "( )",
+              fontSize = 22.sp,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Copy result",
+            onClick = { tap(::copyResult) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.ContentCopy,
+              contentDescription = "Copy result",
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              modifier = Modifier.size(24.dp),
+            )
           }
         }
       }

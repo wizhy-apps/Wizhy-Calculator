@@ -396,6 +396,14 @@ class CalculatorViewModel(
         return@update updateWithPreview(state, newLeft + right, newLeft.length, isJustEvaluated = false)
       }
 
+      val positiveParenRegex = Regex("""\((\d+(?:\.\d+)?)\)$""")
+      val positiveParenMatch = positiveParenRegex.find(left)
+      if (positiveParenMatch != null) {
+        val num = positiveParenMatch.groupValues[1]
+        val newLeft = left.removeRange(positiveParenMatch.range) + "(−$num)"
+        return@update updateWithPreview(state, newLeft + right, newLeft.length, isJustEvaluated = false)
+      }
+
       if (left.startsWith("−") && left.drop(1).all { it.isDigit() || it == '.' }) {
         val newLeft = left.drop(1)
         return@update updateWithPreview(state, newLeft + right, newLeft.length, isJustEvaluated = false)

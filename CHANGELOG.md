@@ -4,6 +4,22 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Fix Utility Row Tap Hit-Testing, `(n)` Sign Toggle, & Status Bar Icon Contrast
+
+### Summary
+Fixed unresponsive taps on the 4 utility buttons (`History`, `±`, `( )`, `Copy`) caused by keypad z-order interception, improved `±` toggle for parenthesized numbers, and fixed status bar icon contrast in Light mode.
+
+### Bugs Fixed
+- **Utility Row & Display Z-Order:** Moved `CalculatorDisplay` (`zIndex(2f)`) and the 4-key utility `Row` (`zIndex(3f)`) after the keypad `Layout` and switched positioning to `Modifier.offset { IntOffset(...) }` so every tap registers immediately on the first click.
+- **Sign Toggle (`±`):** Added support for toggling positive parenthesized numbers like `(9)` → `(−9)` in `CalculatorViewModel.onToggleSign()`.
+- **System Bar Contrast:** Updated `WizhyTheme` to configure `isAppearanceLightStatusBars` and `isAppearanceLightNavigationBars` via `WindowCompat.getInsetsController` so clock/battery icons render dark in Light mode and white in Dark mode.
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 42s`**.
+- Installed and launched on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+---
+
 ## [2026-12-22] — Fix Crash When Typing With Movable Expression Cursor
 
 ### Summary

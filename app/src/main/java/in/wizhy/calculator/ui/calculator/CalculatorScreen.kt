@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.wizhy.calculator.BuildConfig
 import `in`.wizhy.calculator.domain.math.AngleMode
@@ -143,16 +147,18 @@ fun CalculatorScreen(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background,
     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-  ) { innerPadding ->
+  ) { _ ->
     Column(
-      modifier =
-        Modifier.fillMaxSize()
-          .padding(innerPadding)
-          .padding(horizontal = 12.dp, vertical = 4.dp),
+      modifier = Modifier.fillMaxSize().navigationBarsPadding(),
     ) {
-      // Clean top bar (copyright-safe original icons: A = ƒ(x)/123, 1 = ⇄, ⋮ = Settings/About)
+      // Full-width tinted top bar (matches Dribbble reference: entire upper area shares tint)
       Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier =
+          Modifier.fillMaxWidth()
+            .background(WizhyTheme.colors.utilityStripBg)
+            .statusBarsPadding()
+            .padding(horizontal = 8.dp)
+            .height(48.dp),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -258,47 +264,66 @@ fun CalculatorScreen(
         }
 
       BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
       ) {
         val density = LocalDensity.current
         val areaW = constraints.maxWidth.toFloat()
         val areaH = constraints.maxHeight.toFloat()
+        val sidePadPx = with(density) { 12.dp.toPx() }
+        val bottomPadPx = with(density) { 12.dp.toPx() }
+        val keypadAreaW = (areaW - sidePadPx * 2f).coerceAtLeast(1f)
 
-        // Reserve top space for display + compact 4-key utility strip
-        val minDisplayH = with(density) { 108.dp.toPx() }
-        val utilityStripH = with(density) { 42.dp.toPx() }
-        val utilityGapPx = with(density) { 6.dp.toPx() }
-        val maxKeypadH =
-          (areaH - minDisplayH - utilityStripH - utilityGapPx).coerceAtLeast(with(density) { 240.dp.toPx() })
+        val minDisplayH = with(density) { 104.dp.toPx() }
+        val utilityToKeypadGapPx = with(density) { 12.dp.toPx() }
+        val availableH = (areaH - bottomPadPx - minDisplayH - utilityToKeypadGapPx).coerceAtLeast(with(density) { 260.dp.toPx() })
 
         val basicGap = with(density) { 10.dp.toPx() }
         val sciGap = with(density) { 7.dp.toPx() }
 
-        // Basic (4×5) geometry
-        val basicCellW = (areaW - basicGap * 3f) / 4f
-        val basicCellH = (maxKeypadH - basicGap * 4f) / 5f
+        // Basic (4×5) geometry + 75%-height utility buttons
+        val basicCellW = (keypadAreaW - basicGap * 3f) / 4f
+        val basicCellH = (availableH - basicGap * 4f) / 5.75f
         val basicSize = minOf(basicCellW, basicCellH)
+        val basicUtilityH = basicSize * 0.75f
         val basicTotalW = basicSize * 4f + basicGap * 3f
         val basicTotalH = basicSize * 5f + basicGap * 4f
         val basicOriginX = (areaW - basicTotalW) / 2f
-        val basicOriginY = areaH - basicTotalH
+        val basicOriginY = areaH - bottomPadPx - basicTotalH
+        val basicTopAreaBottomY = basicOriginY - utilityToKeypadGapPx
 
-        // Scientific (5×7) geometry
-        val sciCellW = (areaW - sciGap * 4f) / 5f
-        val sciCellH = (maxKeypadH - sciGap * 6f) / 7f
+        // Scientific (5×7) geometry + 75%-height utility buttons
+        val sciCellW = (keypadAreaW - sciGap * 4f) / 5f
+        val sciCellH = (availableH - sciGap * 6f) / 7.75f
         val sciSize = minOf(sciCellW, sciCellH)
+        val sciUtilityH = sciSize * 0.75f
         val sciTotalW = sciSize * 5f + sciGap * 4f
         val sciTotalH = sciSize * 7f + sciGap * 6f
         val sciOriginX = (areaW - sciTotalW) / 2f
-        val sciOriginY = areaH - sciTotalH
+        val sciOriginY = areaH - bottomPadPx - sciTotalH
+        val sciTopAreaBottomY = sciOriginY - utilityToKeypadGapPx
 
         val sharedTargetScale = if (basicSize > 0f) sciSize / basicSize else 1f
         val displayHeightDp =
-          with(density) { (areaH - sciTotalH - utilityStripH - utilityGapPx - 4f).coerceAtLeast(minDisplayH).toDp() }
-        val displayDropPx = (sciTotalH - basicTotalH).coerceAtLeast(0f)
-        val stripBaseTopPx = (areaH - sciTotalH - utilityStripH - utilityGapPx).coerceAtLeast(minDisplayH)
+          with(density) { (sciTopAreaBottomY - sciUtilityH - 4f).coerceAtLeast(minDisplayH).toDp() }
+        val topAreaShiftPx = (sciTopAreaBottomY - basicTopAreaBottomY).coerceAtMost(0f) // negative = slides up for Sci
+        val basicUtilityTopPx = basicTopAreaBottomY - basicUtilityH
+        val sciUtilityTopPx = sciTopAreaBottomY - sciUtilityH
+        val utilityTopAreaHeightDp = with(density) { basicTopAreaBottomY.coerceAtLeast(1f).toDp() }
 
-        // Frameless Display: fixed measurement, GPU-only vertical glide when toggling Basic ↔ Sci
+        // Full-width tinted upper backdrop (gray in Dark mode, soft sky blue in Light mode)
+        // Covers the ENTIRE area from top edge down to right below the 4 utility buttons.
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(utilityTopAreaHeightDp)
+              .align(Alignment.TopCenter)
+              .graphicsLayer {
+                translationY = sciProgressState.value * topAreaShiftPx
+              }
+              .background(WizhyTheme.colors.utilityStripBg),
+        )
+
+        // Frameless Display inside the tinted upper area: GPU-only vertical glide
         CalculatorDisplay(
           state = state,
           onCopy = ::copyResult,
@@ -306,72 +331,78 @@ fun CalculatorScreen(
             Modifier.fillMaxWidth()
               .height(displayHeightDp)
               .align(Alignment.TopEnd)
+              .padding(horizontal = 12.dp)
               .graphicsLayer {
-                translationY = (1f - sciProgressState.value) * displayDropPx
+                translationY = (1f - sciProgressState.value) * (sciUtilityTopPx - basicUtilityTopPx) * -1f
               },
         )
 
-        // Compact 4-Key Utility Strip: [ History | ± | () | Copy ] — tinted gray (Dark) / sky blue (Light)
+        // 4-Key Utility Row sitting directly inside the tinted upper area (no separate boxes).
+        // Sized at exactly 75% of the keypad key height below.
         Row(
           modifier =
             Modifier.fillMaxWidth()
-              .height(42.dp)
+              .height(with(density) { basicUtilityH.coerceAtLeast(44f).toDp() })
               .align(Alignment.TopCenter)
+              .padding(horizontal = 12.dp)
               .graphicsLayer {
-                translationY = stripBaseTopPx + (1f - sciProgressState.value) * displayDropPx
-              }
-              .clip(RoundedCornerShape(14.dp))
-              .background(WizhyTheme.colors.utilityStripBg)
-              .padding(horizontal = 8.dp),
+                val p = sciProgressState.value
+                val targetScale = if (basicUtilityH > 0f) sciUtilityH / basicUtilityH else 1f
+                transformOrigin = TransformOrigin(0.5f, 1f)
+                val s = lerp(1f, targetScale, p)
+                scaleX = s
+                scaleY = s
+                translationY = lerp(basicUtilityTopPx, sciUtilityTopPx + (sciUtilityH - basicUtilityH), p)
+              },
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically,
         ) {
           UtilityStripAction(
             contentDescription = "History",
             onClick = { tap(onOpenHistory) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
           ) {
             Icon(
               imageVector = Icons.Outlined.History,
               contentDescription = "History",
-              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-              modifier = Modifier.size(20.dp),
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              modifier = Modifier.size(26.dp),
             )
           }
           UtilityStripAction(
             contentDescription = "Toggle sign",
             onClick = { tap(viewModel::onToggleSign) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
           ) {
             Text(
               text = "±",
-              fontSize = 19.sp,
+              fontSize = 25.sp,
               fontWeight = FontWeight.Medium,
-              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
             )
           }
           UtilityStripAction(
             contentDescription = "Smart brackets",
             onClick = { tap(viewModel::onSmartParenthesis) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
           ) {
             Text(
               text = "( )",
-              fontSize = 16.sp,
+              fontSize = 22.sp,
               fontWeight = FontWeight.Medium,
-              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
             )
           }
           UtilityStripAction(
             contentDescription = "Copy result",
             onClick = { tap(::copyResult) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
           ) {
             Icon(
               imageVector = Icons.Outlined.ContentCopy,
               contentDescription = "Copy result",
-              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-              modifier = Modifier.size(19.dp),
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+              modifier = Modifier.size(24.dp),
             )
           }
         }
@@ -525,8 +556,7 @@ private fun UtilityStripAction(
   Box(
     modifier =
       modifier
-        .height(38.dp)
-        .clip(RoundedCornerShape(10.dp))
+        .clip(RoundedCornerShape(14.dp))
         .clickable(onClick = onClick)
         .semantics { this.contentDescription = contentDescription },
     contentAlignment = Alignment.Center,

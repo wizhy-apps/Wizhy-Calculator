@@ -4,6 +4,24 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Full-Width Tinted Upper Area & 75%-Sized Utility Buttons
+
+### Summary
+Updated the calculator layout to match the reference screenshot precisely: the tinted background (`#222126` gray in Dark mode, `#EBF4FF` soft sky blue in Light mode) now fills the **entire upper area** from the status bar down to below the 4 utility buttons (edge-to-edge), and the 4 utility buttons (`History`, `±`, `( )`, `Copy`) are resized to **75% of the keypad key size**.
+
+### Features Changed
+- **Full-Width Tinted Top Area:** Replaced the rounded pill strip around the 4 utility buttons with a seamless edge-to-edge backdrop spanning behind the status bar, top bar (`ƒ(x)`/`123`, `⇄`, `⋮`), calculation display, and utility row. Moves smoothly on GPU with `.clipToBounds()` during Basic ↔ Scientific morph.
+- **75% Utility Button Sizing:** Sized the utility row to `basicSize * 0.75f` in Basic mode and smoothly scaled to `sciSize * 0.75f` in Scientific mode, with larger glyphs/icons (`26.dp` History, `25.sp` `±`, `22.sp` `( )`, `24.dp` Copy).
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 43s`**.
+- Installed on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+### Pre-Modification Backup
+- Saved under `Archive/2026-12-22_top_area_tint_75pct_backup/`.
+
+---
+
 ## [2026-12-22] — 4-Key Utility Strip, Copyright-Safe Top Icons, & Updated Overflow Menu
 
 ### Summary

@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -124,10 +125,10 @@ fun CalculatorScreen(
     }
   }
 
-  val sciProgress by
+  val sciProgressState =
     animateFloatAsState(
       targetValue = if (state.isScientificExpanded) 1f else 0f,
-      animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+      animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
       label = "basicToSciMorph",
     )
 
@@ -236,17 +237,7 @@ fun CalculatorScreen(
         }
       }
 
-      // Frameless Display Area with blinking orange cursor + promote-on-equals animation
-      val displayWeight = lerp(0.38f, 0.25f, sciProgress)
-      CalculatorDisplay(
-        state = state,
-        onCopy = ::copyResult,
-        modifier = Modifier.fillMaxWidth().weight(displayWeight),
-      )
-
-      Spacer(modifier = Modifier.height(6.dp))
-
-      // Morphing 4×5 Basic ↔ 5×7 Scientific Backlit Keypad (zero scroll in either mode!)
+      // Single fixed-constraint container: Display glides smoothly on GPU above the bottom-anchored keypad
       val isInv = state.isInverseSci
       val keys =
         remember(state.angleMode, isInv) {
@@ -259,70 +250,83 @@ fun CalculatorScreen(
         }
 
       BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().weight(1f - displayWeight).padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 8.dp),
       ) {
         val density = LocalDensity.current
-        val gapPx = with(density) { lerp(10f, 7f, sciProgress).dp.toPx() }
         val areaW = constraints.maxWidth.toFloat()
         val areaH = constraints.maxHeight.toFloat()
 
-        // Compute target cell size for Basic (4×5) and Scientific (5×7)
+        // Reserve top space so display always stays visible above the 7-row scientific grid
+        val minDisplayH = with(density) { 128.dp.toPx() }
+        val maxKeypadH = (areaH - minDisplayH).coerceAtLeast(with(density) { 260.dp.toPx() })
+
         val basicGap = with(density) { 10.dp.toPx() }
         val sciGap = with(density) { 7.dp.toPx() }
 
+        // Basic (4×5) geometry
         val basicCellW = (areaW - basicGap * 3f) / 4f
-        val basicCellH = (areaH - basicGap * 4f) / 5f
+        val basicCellH = (maxKeypadH - basicGap * 4f) / 5f
         val basicSize = minOf(basicCellW, basicCellH)
         val basicTotalW = basicSize * 4f + basicGap * 3f
         val basicTotalH = basicSize * 5f + basicGap * 4f
         val basicOriginX = (areaW - basicTotalW) / 2f
         val basicOriginY = areaH - basicTotalH
 
+        // Scientific (5×7) geometry
         val sciCellW = (areaW - sciGap * 4f) / 5f
-        val sciCellH = (areaH - sciGap * 6f) / 7f
+        val sciCellH = (maxKeypadH - sciGap * 6f) / 7f
         val sciSize = minOf(sciCellW, sciCellH)
         val sciTotalW = sciSize * 5f + sciGap * 4f
         val sciTotalH = sciSize * 7f + sciGap * 6f
         val sciOriginX = (areaW - sciTotalW) / 2f
         val sciOriginY = areaH - sciTotalH
 
+        val sharedTargetScale = if (basicSize > 0f) sciSize / basicSize else 1f
+        val displayHeightDp = with(density) { (areaH - sciTotalH - 8f).coerceAtLeast(minDisplayH).toDp() }
+        val displayDropPx = (sciTotalH - basicTotalH).coerceAtLeast(0f)
+
+        // Frameless Display: fixed measurement, GPU-only vertical glide when toggling Basic ↔ Sci
+        CalculatorDisplay(
+          state = state,
+          onCopy = ::copyResult,
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(displayHeightDp)
+              .align(Alignment.TopEnd)
+              .graphicsLayer {
+                translationY = (1f - sciProgressState.value) * displayDropPx
+              },
+        )
+
+        // Zero-recomposition GPU morph Layout: every key is measured ONCE at its fixed size
+        // and smoothly translated, scaled, and faded inside placeWithLayer!
         Layout(
           content = {
             keys.forEach { spec ->
               val isShared = spec.basicRow != null && spec.basicCol != null
-              val sciX = sciOriginX + spec.sciCol * (sciSize + sciGap)
-              val sciY = sciOriginY + spec.sciRow * (sciSize + sciGap)
-
-              val (curX, curY, curSize) =
+              val targetRow = spec.basicRow ?: spec.sciRow
+              val targetCol = spec.basicCol ?: spec.sciCol
+              val staticCenter =
                 if (isShared) {
-                  val bX = basicOriginX + spec.basicCol!! * (basicSize + basicGap)
-                  val bY = basicOriginY + spec.basicRow!! * (basicSize + basicGap)
-                  Triple(
-                    lerp(bX, sciX, sciProgress),
-                    lerp(bY, sciY, sciProgress),
-                    lerp(basicSize, sciSize, sciProgress),
+                  Offset(
+                    basicOriginX + targetCol * (basicSize + basicGap) + basicSize / 2f,
+                    basicOriginY + targetRow * (basicSize + basicGap) + basicSize / 2f,
                   )
                 } else {
-                  val offsetX = if (spec.sciCol == 0) -sciSize * 0.45f else 0f
-                  val offsetY = if (spec.sciRow < 2) -sciSize * 0.45f else 0f
-                  Triple(
-                    lerp(sciX + offsetX, sciX, sciProgress),
-                    lerp(sciY + offsetY, sciY, sciProgress),
-                    sciSize,
+                  Offset(
+                    sciOriginX + spec.sciCol * (sciSize + sciGap) + sciSize / 2f,
+                    sciOriginY + spec.sciRow * (sciSize + sciGap) + sciSize / 2f,
                   )
                 }
-
-              val keyAlpha = if (isShared) 1f else sciProgress
-              val baseFontSp =
+              val fixedFontSp =
                 when {
-                  spec.isPlusKey -> lerp(34f, 26f, sciProgress).sp
+                  spec.isPlusKey -> 34.sp
                   spec.variant == GlowingKeyVariant.SCIENTIFIC ->
                     if (spec.label.length >= 4) 13.sp else 16.sp
-                  spec.label == "AC" -> lerp(21f, 16f, sciProgress).sp
-                  spec.label == "00" -> lerp(23f, 17f, sciProgress).sp
-                  spec.label == "÷" || spec.label == "×" || spec.label == "−" || spec.label == "=" ->
-                    lerp(29f, 22f, sciProgress).sp
-                  else -> lerp(26f, 20f, sciProgress).sp
+                  spec.label == "AC" -> 21.sp
+                  spec.label == "00" -> 23.sp
+                  spec.label == "÷" || spec.label == "×" || spec.label == "−" || spec.label == "=" -> 29.sp
+                  else -> 26.sp
                 }
 
               GlowingKeyCap(
@@ -330,25 +334,21 @@ fun CalculatorScreen(
                 onClick = spec.onClick,
                 variant = spec.variant,
                 contentDescriptionText = spec.contentDescription,
-                enabled = isShared || sciProgress > 0.2f,
+                enabled = isShared || state.isScientificExpanded,
                 isAccentText = spec.isAccentText,
-                fontSize = baseFontSp,
+                fontSize = fixedFontSp,
                 fontWeight = if (spec.isPlusKey) FontWeight.SemiBold else null,
                 glowController = glowController,
                 glowEnabled = state.keyGlowEnabled,
-                keyCenterInKeypad = Offset(curX + curSize / 2f, curY + curSize / 2f),
-                modifier =
-                  Modifier.graphicsLayer {
-                    alpha = keyAlpha
-                  },
+                keyCenterInKeypad = staticCenter,
                 iconContent =
                   if (spec.isBackspaceIcon) {
                     { tint ->
                       Icon(
-                        imageVector = Icons.Outlined.Backspace,
+                        imageVector = Icons.AutoMirrored.Outlined.Backspace,
                         contentDescription = "Backspace",
                         tint = tint,
-                        modifier = Modifier.size(lerp(24f, 19f, sciProgress).dp),
+                        modifier = Modifier.size(24.dp),
                       )
                     }
                   } else {
@@ -359,33 +359,47 @@ fun CalculatorScreen(
           },
           modifier = Modifier.fillMaxSize(),
         ) { measurables, constraints ->
+          val basicPx = basicSize.roundToInt().coerceAtLeast(1)
+          val sciPx = sciSize.roundToInt().coerceAtLeast(1)
+
           val placeables =
             measurables.mapIndexed { idx, measurable ->
               val spec = keys[idx]
               val isShared = spec.basicRow != null && spec.basicCol != null
-              val targetSize =
-                if (isShared) lerp(basicSize, sciSize, sciProgress) else sciSize
-              val px = targetSize.roundToInt().coerceAtLeast(1)
+              val px = if (isShared) basicPx else sciPx
               measurable.measure(Constraints.fixed(px, px))
             }
 
           layout(constraints.maxWidth, constraints.maxHeight) {
             placeables.forEachIndexed { idx, placeable ->
               val spec = keys[idx]
-              val isShared = spec.basicRow != null && spec.basicCol != null
+              val bRow = spec.basicRow
+              val bCol = spec.basicCol
               val sciX = sciOriginX + spec.sciCol * (sciSize + sciGap)
               val sciY = sciOriginY + spec.sciRow * (sciSize + sciGap)
-              val (curX, curY) =
-                if (isShared) {
-                  val bX = basicOriginX + spec.basicCol!! * (basicSize + basicGap)
-                  val bY = basicOriginY + spec.basicRow!! * (basicSize + basicGap)
-                  lerp(bX, sciX, sciProgress) to lerp(bY, sciY, sciProgress)
-                } else {
-                  val offsetX = if (spec.sciCol == 0) -sciSize * 0.45f else 0f
-                  val offsetY = if (spec.sciRow < 2) -sciSize * 0.45f else 0f
-                  lerp(sciX + offsetX, sciX, sciProgress) to lerp(sciY + offsetY, sciY, sciProgress)
+
+              if (bRow != null && bCol != null) {
+                val bX = basicOriginX + bCol * (basicSize + basicGap)
+                val bY = basicOriginY + bRow * (basicSize + basicGap)
+                placeable.placeWithLayer(0, 0) {
+                  val p = sciProgressState.value
+                  transformOrigin = TransformOrigin(0f, 0f)
+                  val s = lerp(1f, sharedTargetScale, p)
+                  scaleX = s
+                  scaleY = s
+                  translationX = lerp(bX, sciX, p)
+                  translationY = lerp(bY, sciY, p)
                 }
-              placeable.place(curX.roundToInt(), curY.roundToInt())
+              } else {
+                val offsetX = if (spec.sciCol == 0) -sciSize * 0.4f else 0f
+                val offsetY = if (spec.sciRow < 2) -sciSize * 0.4f else 0f
+                placeable.placeWithLayer(0, 0) {
+                  val p = sciProgressState.value
+                  alpha = p
+                  translationX = lerp(sciX + offsetX, sciX, p)
+                  translationY = lerp(sciY + offsetY, sciY, p)
+                }
+              }
             }
           }
         }

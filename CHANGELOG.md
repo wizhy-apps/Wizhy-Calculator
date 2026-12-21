@@ -4,6 +4,22 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Fix Basic ↔ Scientific Morph Animation Lag (Zero-Recomposition GPU Layer)
+
+### Summary
+Eliminated frame drops during the Basic (4×5) ↔ Scientific (5×7) transition by moving all per-frame animation reads strictly into GPU placement/graphics layers and measuring every key once at a fixed size.
+
+### Bugs Fixed
+- Replaced per-frame Composition reads of `sciProgress` (which forced all 35 keys to recompose, re-shape text, and re-measure every frame) with deferred reads of `sciProgressState.value` inside `placeWithLayer { }` and `graphicsLayer { }`.
+- Fixed `CalculatorDisplay` vertical glide to use `graphicsLayer { translationY }` instead of animating `Modifier.weight(...)`.
+- Replaced deprecated `Icons.Outlined.Backspace` with `Icons.AutoMirrored.Outlined.Backspace`.
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL`** (zero Kotlin warnings in `CalculatorScreen.kt`).
+- Installed on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+---
+
 ## [2026-12-22] — Full Reference-Matched Redesign (Phases 1–6) + AdMob-Ready Architecture
 
 ### Summary

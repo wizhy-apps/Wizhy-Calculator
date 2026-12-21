@@ -1,6 +1,5 @@
 package `in`.wizhy.calculator.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,8 +14,8 @@ import `in`.wizhy.calculator.ui.theme.WizhyDimens
 import `in`.wizhy.calculator.ui.theme.WizhyTheme
 
 /**
- * Selective subtle glassmorphism surface for calculation displays, floating panels,
- * and non-keypad cards. Never used for calculator keypad buttons or dense forms.
+ * Clean borderless surface for non-keypad cards and panels.
+ * Frames and heavy shadows are intentionally omitted for a cleaner look.
  */
 @Composable
 fun WizhyGlassCard(
@@ -29,9 +28,8 @@ fun WizhyGlassCard(
     modifier = modifier,
     shape = RoundedCornerShape(cornerRadius),
     color = WizhyTheme.colors.glassSurface,
-    border = BorderStroke(1.dp, WizhyTheme.colors.glassBorder),
     tonalElevation = 0.dp,
-    shadowElevation = 2.dp,
+    shadowElevation = 0.dp,
   ) {
     Column(modifier = Modifier.padding(contentPadding), content = content)
   }

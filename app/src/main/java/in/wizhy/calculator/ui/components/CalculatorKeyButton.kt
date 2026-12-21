@@ -1,6 +1,5 @@
 package `in`.wizhy.calculator.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import `in`.wizhy.calculator.ui.theme.WizhyDimens
 import `in`.wizhy.calculator.ui.theme.WizhyTheme
@@ -25,8 +25,8 @@ enum class KeyVariant {
 }
 
 /**
- * Solid, high-contrast calculator key with a minimum 48dp+ touch target.
- * Glassmorphism is intentionally excluded from interactive keypad keys.
+ * Clean, borderless, high-contrast calculator key.
+ * Supports compact sizing so Scientific mode fits on a single screen without scrolling.
  */
 @Composable
 fun CalculatorKeyButton(
@@ -36,6 +36,9 @@ fun CalculatorKeyButton(
   variant: KeyVariant = KeyVariant.NUMBER,
   contentDescriptionText: String = label,
   enabled: Boolean = true,
+  compact: Boolean = false,
+  labelFontSize: TextUnit = TextUnit.Unspecified,
+  boldLabel: Boolean = (variant == KeyVariant.EQUALS),
 ) {
   val extended = WizhyTheme.colors
   val containerColor =
@@ -52,34 +55,40 @@ fun CalculatorKeyButton(
       KeyVariant.EQUALS -> extended.equalsKeyContent
       KeyVariant.UTILITY -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-  val border =
-    if (variant == KeyVariant.NUMBER) {
-      BorderStroke(1.dp, extended.border)
-    } else {
-      null
-    }
+
+  val baseStyle =
+    if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
 
   Button(
     onClick = onClick,
     enabled = enabled,
     modifier =
       modifier
-        .defaultMinSize(minWidth = WizhyDimens.MinTouchTarget, minHeight = WizhyDimens.KeyMinHeight)
+        .defaultMinSize(
+          minWidth = if (compact) 40.dp else WizhyDimens.MinTouchTarget,
+          minHeight = if (compact) 0.dp else WizhyDimens.KeyMinHeight,
+        )
         .semantics { contentDescription = contentDescriptionText },
-    shape = RoundedCornerShape(WizhyDimens.KeyRadius),
+    shape = RoundedCornerShape(if (compact) 12.dp else WizhyDimens.KeyRadius),
     colors =
       ButtonDefaults.buttonColors(
         containerColor = containerColor,
         contentColor = contentColor,
       ),
-    border = border,
     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-    contentPadding = PaddingValues(horizontal = WizhyDimens.SpaceSm, vertical = WizhyDimens.SpaceMd),
+    contentPadding =
+      if (compact) {
+        PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+      } else {
+        PaddingValues(horizontal = WizhyDimens.SpaceSm, vertical = WizhyDimens.SpaceSm)
+      },
   ) {
     Text(
       text = label,
-      style = MaterialTheme.typography.titleLarge,
-      fontWeight = if (variant == KeyVariant.EQUALS) FontWeight.Bold else FontWeight.SemiBold,
+      style = baseStyle,
+      fontSize = if (labelFontSize != TextUnit.Unspecified) labelFontSize else baseStyle.fontSize,
+      fontWeight = if (boldLabel) FontWeight.Bold else FontWeight.SemiBold,
+      maxLines = 1,
     )
   }
 }

@@ -4,6 +4,27 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Calculator UI Polish: Frameless Design, Auto Precision, Big Plus Key, Single-Screen Scientific Mode
+
+### Summary
+Removed visible card/button/chip borders across the calculator UI, switched default display precision from fixed 2 decimals to Automatic so typed integers stay clean (e.g. `5` instead of `5.00`), redesigned `+` as a classic double-height bold key, and eliminated vertical scrolling in portrait Scientific mode.
+
+### Features Changed
+- **Frameless UI:** Removed `BorderStroke` and shadow elevation from `WizhyGlassCard`, `CalculatorKeyButton`, `SciKey`, header chips (`AssistChip` / `FilterChip`), and replaced the framed display card with a borderless `CalculatorDisplayArea`.
+- **Automatic Precision Default:** Changed default `precision` from `2` to `null` (Automatic) in `UserPreferences` and `PreferencesRepository`; updated `CalculatorMemoryAndPreferencesTest`.
+- **Big `+` Key:** Updated `CalculatorKeypad` so `+` spans rows 4–5 beside `4 5 6` / `1 2 3` with a larger bold glyph (`36.sp` basic / `30.sp` scientific), moving `×` up alongside `AC % ÷` while keeping `=` in the bottom-right.
+- **No-Scroll Scientific Mode:** Removed `.verticalScroll(...)` from portrait `CalculatorScreen` and switched keypad rows to proportional `Modifier.weight(...)` with compact sizing when Scientific mode is expanded so display + memory + 4 scientific rows + 6 basic rows fit on a single screen.
+
+### Tests Performed
+- `.\gradlew.bat :app:testDebugUnitTest --no-daemon`: 24/27 passed (`CalculatorMemoryAndPreferencesTest` and calculator/converter/design-system tests passed; 3 pre-existing unrelated failures in `ExampleRobolectricTest` and `FinancialEngineTest`).
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: `BUILD SUCCESSFUL`.
+- Installed updated debug APK on `SM_M515F` via Wireless Debugging (`10.216.171.78:35827`): `Success`.
+
+### Pre-Modification Backup
+- Saved under `Archive/2026-12-21_ui_fixes_backup/`.
+
+---
+
 ## [Phase 10] — 2026-11-27 — Google Play Store ASO and Publishing Readiness
 
 ### Summary

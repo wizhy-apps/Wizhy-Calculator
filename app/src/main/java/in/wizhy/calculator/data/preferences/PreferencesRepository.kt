@@ -35,7 +35,7 @@ class PreferencesRepository(private val context: Context) {
       val rawPrecision = prefs[Keys.PRECISION]
       val precision =
         when (rawPrecision) {
-          null -> 2
+          null -> null
           -1 -> null
           else -> rawPrecision
         }

@@ -47,7 +47,7 @@ class CalculatorMemoryAndPreferencesTest {
     assertEquals(CurrencyOption.INR, defaults.currency)
     assertEquals(AngleMode.DEG, defaults.defaultAngleMode)
     assertTrue(defaults.hapticEnabled)
-    assertEquals(2, defaults.precision)
+    assertNull(defaults.precision)
     assertNull(defaults.memoryValue)
     assertEquals(5, CalculationType.entries.size)
   }

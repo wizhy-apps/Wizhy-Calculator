@@ -3,7 +3,6 @@ package `in`.wizhy.calculator.domain.converter
 import `in`.wizhy.calculator.domain.math.NumberFormatter
 import java.math.BigDecimal
 import java.math.MathContext
-import kotlin.math.abs
 
 sealed interface ConversionResult {
   data class Success(
@@ -17,8 +16,8 @@ sealed interface ConversionResult {
 
 /**
  * Pure-Kotlin reusable conversion engine covering all 13 approved categories:
- * linear factor conversions, affine Temperature formulas, SI vs IEC Data Storage,
- * and reciprocal Fuel Economy formulas.
+ * linear factor conversions, affine Temperature formulas (°C, °F, K, °R, °Re),
+ * SI vs IEC Data Storage, and reciprocal Fuel Economy formulas.
  */
 object UnitConverterEngine {
   private val MC = MathContext(12)
@@ -28,50 +27,69 @@ object UnitConverterEngine {
     mapOf(
       UnitCategory.LENGTH to
         listOf(
+          UnitDef("nm", "Nanometre", "nm", UnitCategory.LENGTH, 1e-9),
+          UnitDef("um", "Micrometre", "µm", UnitCategory.LENGTH, 1e-6),
           UnitDef("mm", "Millimetre", "mm", UnitCategory.LENGTH, 0.001),
           UnitDef("cm", "Centimetre", "cm", UnitCategory.LENGTH, 0.01),
+          UnitDef("dm", "Decimetre", "dm", UnitCategory.LENGTH, 0.1),
           UnitDef("m", "Metre", "m", UnitCategory.LENGTH, 1.0),
           UnitDef("km", "Kilometre", "km", UnitCategory.LENGTH, 1000.0),
           UnitDef("in", "Inch", "in", UnitCategory.LENGTH, 0.0254),
           UnitDef("ft", "Foot", "ft", UnitCategory.LENGTH, 0.3048),
+          UnitDef("yd", "Yard", "yd", UnitCategory.LENGTH, 0.9144),
           UnitDef("mi", "Mile", "mi", UnitCategory.LENGTH, 1609.344),
         ),
       UnitCategory.WEIGHT to
         listOf(
+          UnitDef("ug", "Microgram", "µg", UnitCategory.WEIGHT, 1e-9),
           UnitDef("mg", "Milligram", "mg", UnitCategory.WEIGHT, 1e-6),
           UnitDef("g", "Gram", "g", UnitCategory.WEIGHT, 0.001),
+          UnitDef("ct", "Carat", "ct", UnitCategory.WEIGHT, 0.0002),
           UnitDef("kg", "Kilogram", "kg", UnitCategory.WEIGHT, 1.0),
           UnitDef("t", "Tonne", "t", UnitCategory.WEIGHT, 1000.0),
           UnitDef("oz", "Ounce", "oz", UnitCategory.WEIGHT, 0.028349523125),
           UnitDef("lb", "Pound", "lb", UnitCategory.WEIGHT, 0.45359237),
+          UnitDef("st", "Stone", "st", UnitCategory.WEIGHT, 6.35029318),
         ),
       UnitCategory.TEMPERATURE to
         listOf(
-          UnitDef("c", "Celsius", "°C", UnitCategory.TEMPERATURE),
-          UnitDef("f", "Fahrenheit", "°F", UnitCategory.TEMPERATURE),
+          UnitDef("c", "Degree Celsius", "°C", UnitCategory.TEMPERATURE),
+          UnitDef("f", "Degree Fahrenheit", "°F", UnitCategory.TEMPERATURE),
           UnitDef("k", "Kelvin", "K", UnitCategory.TEMPERATURE),
+          UnitDef("r", "Degree Rankine", "°R", UnitCategory.TEMPERATURE),
+          UnitDef("re", "Degree Reaumur", "°Re", UnitCategory.TEMPERATURE),
         ),
       UnitCategory.AREA to
         listOf(
+          UnitDef("sqmm", "Square millimetre", "mm²", UnitCategory.AREA, 1e-6),
+          UnitDef("sqcm", "Square centimetre", "cm²", UnitCategory.AREA, 1e-4),
+          UnitDef("sqdm", "Square decimetre", "dm²", UnitCategory.AREA, 0.01),
           UnitDef("sqm", "Square metre", "m²", UnitCategory.AREA, 1.0),
           UnitDef("sqkm", "Square kilometre", "km²", UnitCategory.AREA, 1_000_000.0),
           UnitDef("sqft", "Square foot", "ft²", UnitCategory.AREA, 0.09290304),
+          UnitDef("sqyd", "Square yard", "yd²", UnitCategory.AREA, 0.83612736),
           UnitDef("acre", "Acre", "ac", UnitCategory.AREA, 4046.8564224),
           UnitDef("ha", "Hectare", "ha", UnitCategory.AREA, 10_000.0),
         ),
       UnitCategory.VOLUME to
         listOf(
           UnitDef("ml", "Millilitre", "mL", UnitCategory.VOLUME, 0.001),
+          UnitDef("cm3", "Cubic centimetre", "cm³", UnitCategory.VOLUME, 0.001),
           UnitDef("l", "Litre", "L", UnitCategory.VOLUME, 1.0),
+          UnitDef("dm3", "Cubic decimetre", "dm³", UnitCategory.VOLUME, 1.0),
+          UnitDef("hl", "Hectolitre", "hL", UnitCategory.VOLUME, 100.0),
           UnitDef("m3", "Cubic metre", "m³", UnitCategory.VOLUME, 1000.0),
+          UnitDef("floz", "US fluid ounce", "fl oz", UnitCategory.VOLUME, 0.0295735295625),
           UnitDef("gal", "US gallon", "gal", UnitCategory.VOLUME, 3.785411784),
         ),
       UnitCategory.SPEED to
         listOf(
-          UnitDef("mps", "Metres per second", "m/s", UnitCategory.SPEED, 1.0),
-          UnitDef("kmh", "Kilometres per hour", "km/h", UnitCategory.SPEED, 1.0 / 3.6),
-          UnitDef("mph", "Miles per hour", "mph", UnitCategory.SPEED, 0.44704),
+          UnitDef("mps", "Metre/second", "m/s", UnitCategory.SPEED, 1.0),
+          UnitDef("kmh", "Kilometre/hour", "km/h", UnitCategory.SPEED, 1.0 / 3.6),
+          UnitDef("kms", "Kilometre/second", "km/s", UnitCategory.SPEED, 1000.0),
+          UnitDef("mph", "Mile/hour", "mph", UnitCategory.SPEED, 0.44704),
           UnitDef("kn", "Knots", "kn", UnitCategory.SPEED, 1852.0 / 3600.0),
+          UnitDef("mach", "Mach", "Ma", UnitCategory.SPEED, 340.3),
         ),
       UnitCategory.TIME to
         listOf(
@@ -98,24 +116,27 @@ object UnitConverterEngine {
         listOf(
           UnitDef("j", "Joule", "J", UnitCategory.ENERGY, 1.0),
           UnitDef("kj", "Kilojoule", "kJ", UnitCategory.ENERGY, 1000.0),
-          // Thermochemical calorie = 4.184 J
           UnitDef("cal", "Calorie (thermochemical)", "cal", UnitCategory.ENERGY, 4.184),
           UnitDef("kwh", "Kilowatt-hour", "kWh", UnitCategory.ENERGY, 3_600_000.0),
         ),
       UnitCategory.PRESSURE to
         listOf(
           UnitDef("pa", "Pascal", "Pa", UnitCategory.PRESSURE, 1.0),
+          UnitDef("hpa", "Hectopascal", "hPa", UnitCategory.PRESSURE, 100.0),
+          UnitDef("mbar", "Millibar", "mbar", UnitCategory.PRESSURE, 100.0),
           UnitDef("kpa", "Kilopascal", "kPa", UnitCategory.PRESSURE, 1000.0),
           UnitDef("bar", "Bar", "bar", UnitCategory.PRESSURE, 100_000.0),
           UnitDef("psi", "PSI", "psi", UnitCategory.PRESSURE, 6894.757293168361),
-          UnitDef("atm", "Atmosphere", "atm", UnitCategory.PRESSURE, 101_325.0),
+          UnitDef("mmhg", "Millimetre of mercury", "mmHg", UnitCategory.PRESSURE, 133.322387415),
+          UnitDef("atm", "Standard atmosphere", "atm", UnitCategory.PRESSURE, 101_325.0),
         ),
       UnitCategory.POWER to
         listOf(
           UnitDef("w", "Watt", "W", UnitCategory.POWER, 1.0),
           UnitDef("kw", "Kilowatt", "kW", UnitCategory.POWER, 1000.0),
-          // Mechanical horsepower = 745.6998715822702 W
+          UnitDef("mw", "Megawatt", "MW", UnitCategory.POWER, 1_000_000.0),
           UnitDef("hp", "Horsepower (mechanical)", "hp", UnitCategory.POWER, 745.6998715822702),
+          UnitDef("btus", "BTU/second", "Btu/s", UnitCategory.POWER, 1055.05585262),
         ),
       UnitCategory.ANGLE to
         listOf(
@@ -187,12 +208,16 @@ object UnitConverterEngine {
         "c" -> value
         "f" -> (value - 32.0) * 5.0 / 9.0
         "k" -> value - 273.15
+        "r" -> (value - 491.67) * 5.0 / 9.0
+        "re" -> value * 1.25
         else -> value
       }
     return when (toId) {
       "c" -> celsius
       "f" -> celsius * 9.0 / 5.0 + 32.0
       "k" -> celsius + 273.15
+      "r" -> (celsius + 273.15) * 9.0 / 5.0
+      "re" -> celsius * 0.8
       else -> celsius
     }
   }

@@ -9,6 +9,7 @@ import `in`.wizhy.calculator.data.repository.HistoryRepository
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
 import `in`.wizhy.calculator.ui.theme.ThemeMode
+import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -29,12 +30,20 @@ class SettingsViewModel(
     viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
   }
 
+  fun setAccentTheme(accent: WizhyAccentTheme) {
+    viewModelScope.launch { preferencesRepository.setAccentTheme(accent) }
+  }
+
   fun setPrecision(precision: Int?) {
     viewModelScope.launch { preferencesRepository.setPrecision(precision) }
   }
 
   fun setHapticEnabled(enabled: Boolean) {
     viewModelScope.launch { preferencesRepository.setHapticEnabled(enabled) }
+  }
+
+  fun setKeyGlowEnabled(enabled: Boolean) {
+    viewModelScope.launch { preferencesRepository.setKeyGlowEnabled(enabled) }
   }
 
   fun setDefaultAngleMode(mode: AngleMode) {

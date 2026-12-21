@@ -1,75 +1,111 @@
 package `in`.wizhy.calculator.ui.calculator
 
-import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.wizhy.calculator.domain.math.AngleMode
-import `in`.wizhy.calculator.ui.components.CalculatorKeyButton
-import `in`.wizhy.calculator.ui.components.KeyVariant
-import `in`.wizhy.calculator.ui.components.WizhyScreenHeader
-import `in`.wizhy.calculator.ui.theme.WizhyDimens
+import `in`.wizhy.calculator.ui.components.GlowingKeyCap
+import `in`.wizhy.calculator.ui.components.GlowingKeyVariant
+import `in`.wizhy.calculator.ui.components.rememberKeypadGlowController
 import `in`.wizhy.calculator.ui.theme.WizhyTheme
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private data class MorphKeySpec(
+  val id: String,
+  val label: String,
+  val variant: GlowingKeyVariant,
+  val sciRow: Int,
+  val sciCol: Int,
+  val basicRow: Int? = null,
+  val basicCol: Int? = null,
+  val isAccentText: Boolean = false,
+  val isBackspaceIcon: Boolean = false,
+  val isPlusKey: Boolean = false,
+  val contentDescription: String = label,
+  val onClick: () -> Unit,
+)
 
 @Composable
 fun CalculatorScreen(
   viewModel: CalculatorViewModel,
+  onOpenConverterGrid: () -> Unit = {},
+  onOpenHistory: () -> Unit = {},
+  onOpenSettings: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val clipboardManager = LocalClipboardManager.current
-  val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
+  var menuExpanded by remember { mutableStateOf(false) }
+
+  val glowController = rememberKeypadGlowController(enabled = state.keyGlowEnabled)
 
   fun tap(action: () -> Unit) {
     if (state.hapticEnabled) {
@@ -80,6 +116,7 @@ fun CalculatorScreen(
 
   fun copyResult() {
     val text = viewModel.getCopyableResult()
+    if (text.isBlank()) return
     clipboardManager.setText(AnnotatedString(text))
     scope.launch {
       snackbarHostState.currentSnackbarData?.dismiss()
@@ -87,589 +124,610 @@ fun CalculatorScreen(
     }
   }
 
-  fun shareResult() {
-    val text =
-      if (state.expression.isNotBlank()) "${state.expression} = ${viewModel.getCopyableResult()}"
-      else viewModel.getCopyableResult()
-    val intent =
-      Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-      }
-    context.startActivity(Intent.createChooser(intent, "Share Calculation"))
-  }
+  val sciProgress by
+    animateFloatAsState(
+      targetValue = if (state.isScientificExpanded) 1f else 0f,
+      animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+      label = "basicToSciMorph",
+    )
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background,
     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
   ) { innerPadding ->
-    BoxWithConstraints(
+    Column(
       modifier =
         Modifier.fillMaxSize()
           .padding(innerPadding)
-          .padding(
-            horizontal = WizhyDimens.SpaceMd,
-            vertical = if (state.isScientificExpanded) WizhyDimens.SpaceXs else WizhyDimens.SpaceSm,
-          ),
+          .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-      val isWideLayout = maxWidth >= 600.dp || maxHeight < 520.dp
-      val isSci = state.isScientificExpanded
-
-      if (isWideLayout) {
-        Row(
-          modifier = Modifier.fillMaxSize(),
-          horizontalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceLg),
+      // Clean top bar (Option 1: no mini-window icon)
+      Row(
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(
+          onClick = { tap(viewModel::onToggleScientificMode) },
+          modifier = Modifier.semantics { contentDescription = "Toggle scientific mode" },
         ) {
-          Column(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
+          Text(
+            text = if (state.isScientificExpanded) "+−\n×=" else "√π\ne=",
+            style = MaterialTheme.typography.labelSmall,
+            lineHeight = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+          )
+        }
+        IconButton(
+          onClick = { tap(onOpenConverterGrid) },
+          modifier = Modifier.semantics { contentDescription = "Open unit converter" },
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.GridView,
+            contentDescription = "Unit converter",
+            tint = MaterialTheme.colorScheme.onBackground,
+          )
+        }
+        Box {
+          IconButton(
+            onClick = { menuExpanded = true },
+            modifier = Modifier.semantics { contentDescription = "More options" },
           ) {
-            CalculatorTopHeader(
-              isScientificExpanded = isSci,
-              angleMode = state.angleMode,
-              onToggleScientific = { tap(viewModel::onToggleScientificMode) },
-              onToggleAngle = { tap(viewModel::onToggleAngleMode) },
-            )
-            CalculatorDisplayArea(
-              state = state,
-              compact = isSci,
-              onCopyClick = ::copyResult,
-              onShareClick = ::shareResult,
+            Icon(
+              imageVector = Icons.Outlined.MoreVert,
+              contentDescription = "More options",
+              tint = MaterialTheme.colorScheme.onBackground,
             )
           }
-          Column(
-            modifier = Modifier.weight(1.3f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceXs),
+          DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = WizhyTheme.colors.menuSurface,
           ) {
-            MemoryRow(
-              hasMemory = state.memoryValue != null,
-              compact = true,
-              onMc = { tap(viewModel::onMemoryClear) },
-              onMr = { tap(viewModel::onMemoryRecall) },
-              onMPlus = { tap(viewModel::onMemoryAdd) },
-              onMMinus = { tap(viewModel::onMemorySubtract) },
-              onMs = { tap(viewModel::onMemoryStore) },
-              modifier = Modifier.weight(0.85f).fillMaxWidth(),
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = "History",
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Outlined.History,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              onClick = {
+                menuExpanded = false
+                onOpenHistory()
+              },
             )
-            if (isSci) {
-              ScientificKeypad(
-                angleMode = state.angleMode,
-                viewModel = viewModel,
-                onTap = ::tap,
-                compact = true,
-                modifier = Modifier.weight(4f).fillMaxWidth(),
-              )
-            }
-            CalculatorKeypad(
-              viewModel = viewModel,
-              onTap = ::tap,
-              compact = true,
-              modifier = Modifier.weight(6f).fillMaxWidth(),
+            HorizontalDivider(
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+              modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = "Settings",
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Outlined.Settings,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              onClick = {
+                menuExpanded = false
+                onOpenSettings()
+              },
             )
           }
         }
-      } else {
-        // Non-scrolling single-screen portrait layout: display + all keys always visible
-        Column(
-          modifier = Modifier.fillMaxSize(),
-          verticalArrangement =
-            Arrangement.spacedBy(if (isSci) WizhyDimens.SpaceXs else WizhyDimens.SpaceSm),
-        ) {
-          CalculatorTopHeader(
-            isScientificExpanded = isSci,
+      }
+
+      // Frameless Display Area with blinking orange cursor + promote-on-equals animation
+      val displayWeight = lerp(0.38f, 0.25f, sciProgress)
+      CalculatorDisplay(
+        state = state,
+        onCopy = ::copyResult,
+        modifier = Modifier.fillMaxWidth().weight(displayWeight),
+      )
+
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // Morphing 4×5 Basic ↔ 5×7 Scientific Backlit Keypad (zero scroll in either mode!)
+      val isInv = state.isInverseSci
+      val keys =
+        remember(state.angleMode, isInv) {
+          buildMorphKeys(
             angleMode = state.angleMode,
-            onToggleScientific = { tap(viewModel::onToggleScientificMode) },
-            onToggleAngle = { tap(viewModel::onToggleAngleMode) },
+            isInverse = isInv,
+            viewModel = viewModel,
+            tap = ::tap,
           )
-          CalculatorDisplayArea(
-            state = state,
-            compact = isSci,
-            onCopyClick = ::copyResult,
-            onShareClick = ::shareResult,
-            modifier =
-              Modifier.fillMaxWidth().padding(vertical = if (isSci) 2.dp else WizhyDimens.SpaceSm),
-          )
-          Column(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement =
-              Arrangement.spacedBy(if (isSci) WizhyDimens.SpaceXs else WizhyDimens.SpaceSm),
-          ) {
-            MemoryRow(
-              hasMemory = state.memoryValue != null,
-              compact = isSci,
-              onMc = { tap(viewModel::onMemoryClear) },
-              onMr = { tap(viewModel::onMemoryRecall) },
-              onMPlus = { tap(viewModel::onMemoryAdd) },
-              onMMinus = { tap(viewModel::onMemorySubtract) },
-              onMs = { tap(viewModel::onMemoryStore) },
-              modifier = Modifier.weight(if (isSci) 0.85f else 0.72f).fillMaxWidth(),
-            )
-            if (isSci) {
-              ScientificKeypad(
-                angleMode = state.angleMode,
-                viewModel = viewModel,
-                onTap = ::tap,
-                compact = true,
-                modifier = Modifier.weight(4f).fillMaxWidth(),
+        }
+
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().weight(1f - displayWeight).padding(bottom = 8.dp),
+      ) {
+        val density = LocalDensity.current
+        val gapPx = with(density) { lerp(10f, 7f, sciProgress).dp.toPx() }
+        val areaW = constraints.maxWidth.toFloat()
+        val areaH = constraints.maxHeight.toFloat()
+
+        // Compute target cell size for Basic (4×5) and Scientific (5×7)
+        val basicGap = with(density) { 10.dp.toPx() }
+        val sciGap = with(density) { 7.dp.toPx() }
+
+        val basicCellW = (areaW - basicGap * 3f) / 4f
+        val basicCellH = (areaH - basicGap * 4f) / 5f
+        val basicSize = minOf(basicCellW, basicCellH)
+        val basicTotalW = basicSize * 4f + basicGap * 3f
+        val basicTotalH = basicSize * 5f + basicGap * 4f
+        val basicOriginX = (areaW - basicTotalW) / 2f
+        val basicOriginY = areaH - basicTotalH
+
+        val sciCellW = (areaW - sciGap * 4f) / 5f
+        val sciCellH = (areaH - sciGap * 6f) / 7f
+        val sciSize = minOf(sciCellW, sciCellH)
+        val sciTotalW = sciSize * 5f + sciGap * 4f
+        val sciTotalH = sciSize * 7f + sciGap * 6f
+        val sciOriginX = (areaW - sciTotalW) / 2f
+        val sciOriginY = areaH - sciTotalH
+
+        Layout(
+          content = {
+            keys.forEach { spec ->
+              val isShared = spec.basicRow != null && spec.basicCol != null
+              val sciX = sciOriginX + spec.sciCol * (sciSize + sciGap)
+              val sciY = sciOriginY + spec.sciRow * (sciSize + sciGap)
+
+              val (curX, curY, curSize) =
+                if (isShared) {
+                  val bX = basicOriginX + spec.basicCol!! * (basicSize + basicGap)
+                  val bY = basicOriginY + spec.basicRow!! * (basicSize + basicGap)
+                  Triple(
+                    lerp(bX, sciX, sciProgress),
+                    lerp(bY, sciY, sciProgress),
+                    lerp(basicSize, sciSize, sciProgress),
+                  )
+                } else {
+                  val offsetX = if (spec.sciCol == 0) -sciSize * 0.45f else 0f
+                  val offsetY = if (spec.sciRow < 2) -sciSize * 0.45f else 0f
+                  Triple(
+                    lerp(sciX + offsetX, sciX, sciProgress),
+                    lerp(sciY + offsetY, sciY, sciProgress),
+                    sciSize,
+                  )
+                }
+
+              val keyAlpha = if (isShared) 1f else sciProgress
+              val baseFontSp =
+                when {
+                  spec.isPlusKey -> lerp(34f, 26f, sciProgress).sp
+                  spec.variant == GlowingKeyVariant.SCIENTIFIC ->
+                    if (spec.label.length >= 4) 13.sp else 16.sp
+                  spec.label == "AC" -> lerp(21f, 16f, sciProgress).sp
+                  spec.label == "00" -> lerp(23f, 17f, sciProgress).sp
+                  spec.label == "÷" || spec.label == "×" || spec.label == "−" || spec.label == "=" ->
+                    lerp(29f, 22f, sciProgress).sp
+                  else -> lerp(26f, 20f, sciProgress).sp
+                }
+
+              GlowingKeyCap(
+                label = spec.label,
+                onClick = spec.onClick,
+                variant = spec.variant,
+                contentDescriptionText = spec.contentDescription,
+                enabled = isShared || sciProgress > 0.2f,
+                isAccentText = spec.isAccentText,
+                fontSize = baseFontSp,
+                fontWeight = if (spec.isPlusKey) FontWeight.SemiBold else null,
+                glowController = glowController,
+                glowEnabled = state.keyGlowEnabled,
+                keyCenterInKeypad = Offset(curX + curSize / 2f, curY + curSize / 2f),
+                modifier =
+                  Modifier.graphicsLayer {
+                    alpha = keyAlpha
+                  },
+                iconContent =
+                  if (spec.isBackspaceIcon) {
+                    { tint ->
+                      Icon(
+                        imageVector = Icons.Outlined.Backspace,
+                        contentDescription = "Backspace",
+                        tint = tint,
+                        modifier = Modifier.size(lerp(24f, 19f, sciProgress).dp),
+                      )
+                    }
+                  } else {
+                    null
+                  },
               )
             }
-            CalculatorKeypad(
-              viewModel = viewModel,
-              onTap = ::tap,
-              compact = isSci,
-              modifier = Modifier.weight(6f).fillMaxWidth(),
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun CalculatorTopHeader(
-  isScientificExpanded: Boolean,
-  angleMode: AngleMode,
-  onToggleScientific: () -> Unit,
-  onToggleAngle: () -> Unit,
-) {
-  WizhyScreenHeader(
-    title = "Wizhy Calculator",
-    subtitle = if (isScientificExpanded) "Scientific Mode" else "Basic Mode",
-    trailingContent = {
-      Row(horizontalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceXs)) {
-        AssistChip(
-          onClick = onToggleAngle,
-          border = null,
-          colors =
-            AssistChipDefaults.assistChipColors(
-              containerColor = WizhyTheme.colors.softSurface,
-              labelColor = MaterialTheme.colorScheme.onSurface,
-            ),
-          label = { Text(angleMode.label, style = MaterialTheme.typography.labelMedium) },
-        )
-        FilterChip(
-          selected = isScientificExpanded,
-          onClick = onToggleScientific,
-          border = null,
-          label = {
-            Text(
-              text = if (isScientificExpanded) "Basic" else "Sci",
-              style = MaterialTheme.typography.labelMedium,
-            )
           },
-          colors =
-            FilterChipDefaults.filterChipColors(
-              containerColor = WizhyTheme.colors.softSurface,
-              labelColor = MaterialTheme.colorScheme.onSurface,
-              selectedContainerColor = MaterialTheme.colorScheme.primary,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        )
-      }
-    },
-  )
-}
+          modifier = Modifier.fillMaxSize(),
+        ) { measurables, constraints ->
+          val placeables =
+            measurables.mapIndexed { idx, measurable ->
+              val spec = keys[idx]
+              val isShared = spec.basicRow != null && spec.basicCol != null
+              val targetSize =
+                if (isShared) lerp(basicSize, sciSize, sciProgress) else sciSize
+              val px = targetSize.roundToInt().coerceAtLeast(1)
+              measurable.measure(Constraints.fixed(px, px))
+            }
 
-/**
- * Clean, frameless calculation display directly on the background surface.
- */
-@Composable
-private fun CalculatorDisplayArea(
-  state: CalculatorUiState,
-  compact: Boolean,
-  onCopyClick: () -> Unit,
-  onShareClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  Column(modifier = modifier.fillMaxWidth()) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(
-          onClick = onCopyClick,
-          modifier = Modifier.semantics { contentDescription = "Copy result" },
-        ) {
-          Icon(
-            imageVector = Icons.Outlined.ContentCopy,
-            contentDescription = "Copy result",
-            tint = MaterialTheme.colorScheme.primary,
-          )
-        }
-        IconButton(
-          onClick = onShareClick,
-          modifier = Modifier.semantics { contentDescription = "Share result" },
-        ) {
-          Icon(
-            imageVector = Icons.Outlined.Share,
-            contentDescription = "Share result",
-            tint = MaterialTheme.colorScheme.primary,
-          )
-        }
-        if (state.memoryValue != null) {
-          Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = WizhyTheme.colors.operatorKey,
-          ) {
-            Text(
-              text = "M ${state.memoryValue}",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+          layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEachIndexed { idx, placeable ->
+              val spec = keys[idx]
+              val isShared = spec.basicRow != null && spec.basicCol != null
+              val sciX = sciOriginX + spec.sciCol * (sciSize + sciGap)
+              val sciY = sciOriginY + spec.sciRow * (sciSize + sciGap)
+              val (curX, curY) =
+                if (isShared) {
+                  val bX = basicOriginX + spec.basicCol!! * (basicSize + basicGap)
+                  val bY = basicOriginY + spec.basicRow!! * (basicSize + basicGap)
+                  lerp(bX, sciX, sciProgress) to lerp(bY, sciY, sciProgress)
+                } else {
+                  val offsetX = if (spec.sciCol == 0) -sciSize * 0.45f else 0f
+                  val offsetY = if (spec.sciRow < 2) -sciSize * 0.45f else 0f
+                  lerp(sciX + offsetX, sciX, sciProgress) to lerp(sciY + offsetY, sciY, sciProgress)
+                }
+              placeable.place(curX.roundToInt(), curY.roundToInt())
+            }
           }
         }
       }
-      Text(
-        text = state.expression.ifBlank { " " },
-        style =
-          if (compact) MaterialTheme.typography.titleSmall
-          else MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.End,
-        maxLines = 1,
-        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-      )
-    }
-
-    if (!compact) {
-      Spacer(modifier = Modifier.height(WizhyDimens.SpaceXs))
-    }
-
-    Text(
-      text = state.resultDisplay,
-      style =
-        if (compact) MaterialTheme.typography.displayMedium
-        else MaterialTheme.typography.displayLarge,
-      color = MaterialTheme.colorScheme.onSurface,
-      textAlign = TextAlign.End,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-    )
-
-    if (state.errorMessage != null) {
-      Spacer(modifier = Modifier.height(WizhyDimens.SpaceXs))
-      Text(
-        text = state.errorMessage,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        textAlign = TextAlign.End,
-        modifier = Modifier.fillMaxWidth(),
-      )
     }
   }
 }
 
 @Composable
-private fun MemoryRow(
-  hasMemory: Boolean,
-  compact: Boolean,
-  onMc: () -> Unit,
-  onMr: () -> Unit,
-  onMPlus: () -> Unit,
-  onMMinus: () -> Unit,
-  onMs: () -> Unit,
+private fun CalculatorDisplay(
+  state: CalculatorUiState,
+  onCopy: () -> Unit,
   modifier: Modifier = Modifier,
-) {
-  val gap = WizhyDimens.SpaceXs
-  Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-    SciKey("MC", onMc, Modifier.weight(1f).fillMaxHeight(), enabled = hasMemory, compact = compact)
-    SciKey("MR", onMr, Modifier.weight(1f).fillMaxHeight(), enabled = hasMemory, compact = compact)
-    SciKey("M+", onMPlus, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    SciKey("M−", onMMinus, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    SciKey("MS", onMs, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-  }
-}
-
-@Composable
-private fun ScientificKeypad(
-  angleMode: AngleMode,
-  viewModel: CalculatorViewModel,
-  onTap: (() -> Unit) -> Unit,
-  compact: Boolean,
-  modifier: Modifier = Modifier,
-) {
-  val gap = WizhyDimens.SpaceXs
-  Column(
-    modifier = modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(gap),
-  ) {
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(gap),
-    ) {
-      SciKey("sin", { onTap { viewModel.onFunction("sin") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("cos", { onTap { viewModel.onFunction("cos") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("tan", { onTap { viewModel.onFunction("tan") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("log", { onTap { viewModel.onFunction("log") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("ln", { onTap { viewModel.onFunction("ln") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    }
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(gap),
-    ) {
-      SciKey("asin", { onTap { viewModel.onFunction("asin") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("acos", { onTap { viewModel.onFunction("acos") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("atan", { onTap { viewModel.onFunction("atan") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("√x", { onTap { viewModel.onFunction("sqrt") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("ⁿ√x", { onTap { viewModel.onFunction("root") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    }
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(gap),
-    ) {
-      SciKey("x²", { onTap(viewModel::onPowerSquare) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("xʸ", { onTap(viewModel::onPowerY) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("1/x", { onTap(viewModel::onReciprocal) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("x!", { onTap(viewModel::onFactorial) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("|x|", { onTap { viewModel.onFunction("abs") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    }
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(gap),
-    ) {
-      SciKey("π", { onTap { viewModel.onConstant("π") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("e", { onTap { viewModel.onConstant("e") } }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey("EE", { onTap(viewModel::onSciNotation) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey(",", { onTap(viewModel::onComma) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-      SciKey(angleMode.label, { onTap(viewModel::onToggleAngleMode) }, Modifier.weight(1f).fillMaxHeight(), compact = compact)
-    }
-  }
-}
-
-@Composable
-private fun SciKey(
-  label: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  enabled: Boolean = true,
-  compact: Boolean = false,
 ) {
   val extended = WizhyTheme.colors
-  Button(
-    onClick = onClick,
-    enabled = enabled,
-    modifier =
-      modifier.defaultMinSize(
-        minWidth = if (compact) 40.dp else 48.dp,
-        minHeight = if (compact) 0.dp else 44.dp,
-      ),
-    shape = RoundedCornerShape(10.dp),
-    colors =
-      ButtonDefaults.buttonColors(
-        containerColor = extended.softSurface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-      ),
-    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-    contentPadding = PaddingValues(horizontal = 2.dp, vertical = if (compact) 0.dp else 4.dp),
-  ) {
-    Text(
-      text = label,
-      style =
-        if (compact) MaterialTheme.typography.labelMedium
-        else MaterialTheme.typography.labelLarge,
-      maxLines = 1,
+  val exprText = state.expression
+  val isEvaluated = state.isJustEvaluated
+
+  // Blinking orange vertical cursor
+  val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
+  val cursorAlpha by
+    infiniteTransition.animateFloat(
+      initialValue = 1f,
+      targetValue = 0f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 550),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "cursorAlpha",
     )
-  }
-}
 
-@Composable
-private fun CalculatorKeypad(
-  viewModel: CalculatorViewModel,
-  onTap: (() -> Unit) -> Unit,
-  compact: Boolean,
-  modifier: Modifier = Modifier,
-) {
-  val keyGap = if (compact) WizhyDimens.SpaceXs else WizhyDimens.SpaceSm
+  // Promote-on-equals color & size transitions
+  val exprColor by
+    animateColorAsState(
+      targetValue =
+        if (isEvaluated) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.onBackground,
+      animationSpec = tween(durationMillis = 220),
+      label = "exprColor",
+    )
+  val resultColor by
+    animateColorAsState(
+      targetValue =
+        if (isEvaluated) MaterialTheme.colorScheme.onBackground
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+      animationSpec = tween(durationMillis = 220),
+      label = "resultColor",
+    )
+
+  val exprBaseSp =
+    when {
+      isEvaluated -> 22f
+      exprText.length > 16 -> 26f
+      exprText.length > 12 -> 34f
+      exprText.length > 9 -> 42f
+      else -> 52f
+    }
+  val exprFontSize by
+    animateFloatAsState(
+      targetValue = exprBaseSp,
+      animationSpec = tween(durationMillis = 180),
+      label = "exprFontSize",
+    )
+
+  val resultFontSize by
+    animateFloatAsState(
+      targetValue = if (isEvaluated) 44f else 24f,
+      animationSpec = tween(durationMillis = 220),
+      label = "resultFontSize",
+    )
+
   Column(
-    modifier = modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(keyGap),
+    modifier =
+      modifier
+        .clickable { onCopy() }
+        .padding(horizontal = 8.dp, vertical = 4.dp),
+    verticalArrangement = Arrangement.Bottom,
+    horizontalAlignment = Alignment.End,
   ) {
-    // Row 1: ( ) ± ⌫
+    // Expression line + blinking orange cursor
     Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(keyGap),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.End,
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true),
     ) {
-      CalculatorKeyButton(
-        label = "(",
-        onClick = { onTap { viewModel.onParenthesis("(") } },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "Open parenthesis",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = ")",
-        onClick = { onTap { viewModel.onParenthesis(")") } },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "Close parenthesis",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "±",
-        onClick = { onTap(viewModel::onToggleSign) },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "Toggle sign",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "⌫",
-        onClick = { onTap(viewModel::onBackspace) },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "Backspace",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-    }
-
-    // Row 2: AC % ÷ ×
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(keyGap),
-    ) {
-      CalculatorKeyButton(
-        label = "AC",
-        onClick = { onTap(viewModel::onClear) },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "All clear",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "%",
-        onClick = { onTap(viewModel::onPercent) },
-        variant = KeyVariant.UTILITY,
-        contentDescriptionText = "Percent",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "÷",
-        onClick = { onTap { viewModel.onOperator("÷") } },
-        variant = KeyVariant.OPERATOR,
-        contentDescriptionText = "Divide",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "×",
-        onClick = { onTap { viewModel.onOperator("×") } },
-        variant = KeyVariant.OPERATOR,
-        contentDescriptionText = "Multiply",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-    }
-
-    // Row 3: 7 8 9 −
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(keyGap),
-    ) {
-      listOf("7", "8", "9").forEach { d ->
-        CalculatorKeyButton(
-          label = d,
-          onClick = { onTap { viewModel.onDigit(d) } },
-          variant = KeyVariant.NUMBER,
-          compact = compact,
-          modifier = Modifier.weight(1f).fillMaxHeight(),
+      if (exprText.isNotEmpty()) {
+        Text(
+          text = exprText,
+          style = MaterialTheme.typography.displayLarge,
+          fontSize = exprFontSize.sp,
+          lineHeight = (exprFontSize + 6f).sp,
+          fontWeight = FontWeight.Normal,
+          color = exprColor,
+          maxLines = 1,
+          softWrap = false,
         )
       }
-      CalculatorKeyButton(
-        label = "−",
-        onClick = { onTap { viewModel.onOperator("−") } },
-        variant = KeyVariant.OPERATOR,
-        contentDescriptionText = "Subtract",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-    }
-
-    // Rows 4 & 5: (4 5 6 / 1 2 3) + classic double-height bold "+" key
-    Row(
-      modifier = Modifier.weight(2f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(keyGap),
-    ) {
-      Column(
-        modifier = Modifier.weight(3f).fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(keyGap),
-      ) {
-        Row(
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(keyGap),
-        ) {
-          listOf("4", "5", "6").forEach { d ->
-            CalculatorKeyButton(
-              label = d,
-              onClick = { onTap { viewModel.onDigit(d) } },
-              variant = KeyVariant.NUMBER,
-              compact = compact,
-              modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-          }
-        }
-        Row(
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(keyGap),
-        ) {
-          listOf("1", "2", "3").forEach { d ->
-            CalculatorKeyButton(
-              label = d,
-              onClick = { onTap { viewModel.onDigit(d) } },
-              variant = KeyVariant.NUMBER,
-              compact = compact,
-              modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-          }
-        }
+      if (!isEvaluated) {
+        Spacer(modifier = Modifier.width(2.dp))
+        Box(
+          modifier =
+            Modifier.width(2.dp)
+              .height((exprFontSize * 0.92f).dp)
+              .graphicsLayer { alpha = cursorAlpha }
+              .background(extended.cursorColor),
+        )
       }
-      CalculatorKeyButton(
-        label = "+",
-        onClick = { onTap { viewModel.onOperator("+") } },
-        variant = KeyVariant.OPERATOR,
-        contentDescriptionText = "Add",
-        compact = compact,
-        labelFontSize = if (compact) 30.sp else 36.sp,
-        boldLabel = true,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
     }
 
-    // Row 6: 0 . =
-    Row(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(keyGap),
-    ) {
-      CalculatorKeyButton(
-        label = "0",
-        onClick = { onTap { viewModel.onDigit("0") } },
-        variant = KeyVariant.NUMBER,
-        compact = compact,
-        modifier = Modifier.weight(2f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = ".",
-        onClick = { onTap(viewModel::onDecimal) },
-        variant = KeyVariant.NUMBER,
-        contentDescriptionText = "Decimal point",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-      )
-      CalculatorKeyButton(
-        label = "=",
-        onClick = { onTap(viewModel::onEquals) },
-        variant = KeyVariant.EQUALS,
-        contentDescriptionText = "Equals",
-        compact = compact,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+    // Live preview or promoted final result
+    val showResultLine =
+      state.errorMessage != null ||
+        isEvaluated ||
+        (state.previewResult.isNotBlank() && state.previewResult != exprText)
+
+    if (showResultLine) {
+      Spacer(modifier = Modifier.height(6.dp))
+      Text(
+        text = state.errorMessage ?: if (isEvaluated) state.resultDisplay else state.previewResult,
+        style = MaterialTheme.typography.displayMedium,
+        fontSize = resultFontSize.sp,
+        lineHeight = (resultFontSize + 6f).sp,
+        fontWeight = if (isEvaluated) FontWeight.Normal else FontWeight.Normal,
+        color = if (state.errorMessage != null) MaterialTheme.colorScheme.error else resultColor,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true),
       )
     }
   }
 }
+
+private fun buildMorphKeys(
+  angleMode: AngleMode,
+  isInverse: Boolean,
+  viewModel: CalculatorViewModel,
+  tap: (() -> Unit) -> Unit,
+): List<MorphKeySpec> =
+  listOf(
+    // Scientific Row 0
+    MorphKeySpec(
+      id = "sin",
+      label = if (isInverse) "sin⁻¹" else "sin",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 0,
+      sciCol = 0,
+      onClick = { tap { viewModel.onFunction(if (isInverse) "asin" else "sin") } },
+    ),
+    MorphKeySpec(
+      id = "cos",
+      label = if (isInverse) "cos⁻¹" else "cos",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 0,
+      sciCol = 1,
+      onClick = { tap { viewModel.onFunction(if (isInverse) "acos" else "cos") } },
+    ),
+    MorphKeySpec(
+      id = "tan",
+      label = if (isInverse) "tan⁻¹" else "tan",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 0,
+      sciCol = 2,
+      onClick = { tap { viewModel.onFunction(if (isInverse) "atan" else "tan") } },
+    ),
+    MorphKeySpec(
+      id = "rad",
+      label = "rad",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 0,
+      sciCol = 3,
+      isAccentText = angleMode == AngleMode.RAD,
+      onClick = { tap { viewModel.onSetAngleMode(AngleMode.RAD) } },
+    ),
+    MorphKeySpec(
+      id = "deg",
+      label = "deg",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 0,
+      sciCol = 4,
+      isAccentText = angleMode == AngleMode.DEG,
+      onClick = { tap { viewModel.onSetAngleMode(AngleMode.DEG) } },
+    ),
+    // Scientific Row 1
+    MorphKeySpec(
+      id = "log",
+      label = if (isInverse) "10ˣ" else "log",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 1,
+      sciCol = 0,
+      onClick = {
+        tap {
+          if (isInverse) viewModel.onTenPowerX() else viewModel.onFunction("log")
+        }
+      },
+    ),
+    MorphKeySpec(
+      id = "ln",
+      label = if (isInverse) "eˣ" else "ln",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 1,
+      sciCol = 1,
+      onClick = {
+        tap {
+          if (isInverse) viewModel.onEPowerX() else viewModel.onFunction("ln")
+        }
+      },
+    ),
+    MorphKeySpec(
+      id = "lparen",
+      label = "(",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 1,
+      sciCol = 2,
+      contentDescription = "Open parenthesis",
+      onClick = { tap { viewModel.onParenthesis("(") } },
+    ),
+    MorphKeySpec(
+      id = "rparen",
+      label = ")",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 1,
+      sciCol = 3,
+      contentDescription = "Close parenthesis",
+      onClick = { tap { viewModel.onParenthesis(")") } },
+    ),
+    MorphKeySpec(
+      id = "inv",
+      label = "inv",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 1,
+      sciCol = 4,
+      isAccentText = isInverse,
+      contentDescription = "Inverse functions",
+      onClick = { tap(viewModel::onToggleInverse) },
+    ),
+    // Scientific Left Column (Rows 2..6, Col 0)
+    MorphKeySpec(
+      id = "fact",
+      label = "!",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 2,
+      sciCol = 0,
+      contentDescription = "Factorial",
+      onClick = { tap(viewModel::onFactorial) },
+    ),
+    MorphKeySpec(
+      id = "pow",
+      label = "^",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 3,
+      sciCol = 0,
+      contentDescription = "Power",
+      onClick = { tap(viewModel::onPowerY) },
+    ),
+    MorphKeySpec(
+      id = "sqrt",
+      label = "√",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 4,
+      sciCol = 0,
+      contentDescription = "Square root",
+      onClick = { tap { viewModel.onFunction("sqrt") } },
+    ),
+    MorphKeySpec(
+      id = "pi",
+      label = "π",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 5,
+      sciCol = 0,
+      contentDescription = "Pi",
+      onClick = { tap { viewModel.onConstant("π") } },
+    ),
+    MorphKeySpec(
+      id = "euler",
+      label = "e",
+      variant = GlowingKeyVariant.SCIENTIFIC,
+      sciRow = 6,
+      sciCol = 0,
+      contentDescription = "Euler's number",
+      onClick = { tap { viewModel.onConstant("e") } },
+    ),
+    // Shared Basic 4×5 Keys (morphing seamlessly to Sci cols 1..4, rows 2..6)
+    MorphKeySpec("ac", "AC", GlowingKeyVariant.OPERATOR, 2, 1, 0, 0, contentDescription = "All clear") {
+      tap(viewModel::onClear)
+    },
+    MorphKeySpec("pct", "%", GlowingKeyVariant.OPERATOR, 2, 2, 0, 1, contentDescription = "Percent") {
+      tap(viewModel::onPercent)
+    },
+    MorphKeySpec(
+      "bksp",
+      "⌫",
+      GlowingKeyVariant.OPERATOR,
+      2,
+      3,
+      0,
+      2,
+      isBackspaceIcon = true,
+      contentDescription = "Backspace",
+    ) {
+      tap(viewModel::onBackspace)
+    },
+    MorphKeySpec("div", "÷", GlowingKeyVariant.OPERATOR, 2, 4, 0, 3, contentDescription = "Divide") {
+      tap { viewModel.onOperator("÷") }
+    },
+    MorphKeySpec("7", "7", GlowingKeyVariant.NUMBER, 3, 1, 1, 0) { tap { viewModel.onDigit("7") } },
+    MorphKeySpec("8", "8", GlowingKeyVariant.NUMBER, 3, 2, 1, 1) { tap { viewModel.onDigit("8") } },
+    MorphKeySpec("9", "9", GlowingKeyVariant.NUMBER, 3, 3, 1, 2) { tap { viewModel.onDigit("9") } },
+    MorphKeySpec("mul", "×", GlowingKeyVariant.OPERATOR, 3, 4, 1, 3, contentDescription = "Multiply") {
+      tap { viewModel.onOperator("×") }
+    },
+    MorphKeySpec("4", "4", GlowingKeyVariant.NUMBER, 4, 1, 2, 0) { tap { viewModel.onDigit("4") } },
+    MorphKeySpec("5", "5", GlowingKeyVariant.NUMBER, 4, 2, 2, 1) { tap { viewModel.onDigit("5") } },
+    MorphKeySpec("6", "6", GlowingKeyVariant.NUMBER, 4, 3, 2, 2) { tap { viewModel.onDigit("6") } },
+    MorphKeySpec("sub", "−", GlowingKeyVariant.OPERATOR, 4, 4, 2, 3, contentDescription = "Subtract") {
+      tap { viewModel.onOperator("−") }
+    },
+    MorphKeySpec("1", "1", GlowingKeyVariant.NUMBER, 5, 1, 3, 0) { tap { viewModel.onDigit("1") } },
+    MorphKeySpec("2", "2", GlowingKeyVariant.NUMBER, 5, 2, 3, 1) { tap { viewModel.onDigit("2") } },
+    MorphKeySpec("3", "3", GlowingKeyVariant.NUMBER, 5, 3, 3, 2) { tap { viewModel.onDigit("3") } },
+    MorphKeySpec(
+      "add",
+      "+",
+      GlowingKeyVariant.OPERATOR,
+      5,
+      4,
+      3,
+      3,
+      isPlusKey = true,
+      contentDescription = "Add",
+    ) {
+      tap { viewModel.onOperator("+") }
+    },
+    MorphKeySpec("00", "00", GlowingKeyVariant.NUMBER, 6, 1, 4, 0, contentDescription = "Double zero") {
+      tap(viewModel::onDoubleZero)
+    },
+    MorphKeySpec("0", "0", GlowingKeyVariant.NUMBER, 6, 2, 4, 1) { tap { viewModel.onDigit("0") } },
+    MorphKeySpec("dot", ".", GlowingKeyVariant.NUMBER, 6, 3, 4, 2, contentDescription = "Decimal point") {
+      tap(viewModel::onDecimal)
+    },
+    MorphKeySpec("eq", "=", GlowingKeyVariant.EQUALS, 6, 4, 4, 3, contentDescription = "Equals") {
+      tap(viewModel::onEquals)
+    },
+  )

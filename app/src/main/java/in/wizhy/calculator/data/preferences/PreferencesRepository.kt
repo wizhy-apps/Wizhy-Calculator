@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
 import `in`.wizhy.calculator.ui.theme.ThemeMode
+import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -19,8 +20,10 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class PreferencesRepository(private val context: Context) {
   private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val ACCENT_THEME = stringPreferencesKey("accent_theme")
     val PRECISION = intPreferencesKey("precision") // -1 means Automatic
     val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
+    val KEY_GLOW_ENABLED = booleanPreferencesKey("key_glow_enabled")
     val DEFAULT_ANGLE_MODE = stringPreferencesKey("default_angle_mode")
     val THOUSANDS_SEPARATORS = booleanPreferencesKey("thousands_separators")
     val CURRENCY = stringPreferencesKey("currency")
@@ -31,7 +34,10 @@ class PreferencesRepository(private val context: Context) {
     context.dataStore.data.map { prefs ->
       val theme =
         prefs[Keys.THEME_MODE]?.let { name -> ThemeMode.entries.find { it.name == name } }
-          ?: ThemeMode.LIGHT
+          ?: ThemeMode.DARK
+      val accent =
+        prefs[Keys.ACCENT_THEME]?.let { name -> WizhyAccentTheme.entries.find { it.name == name } }
+          ?: WizhyAccentTheme.SUNSET_ORANGE
       val rawPrecision = prefs[Keys.PRECISION]
       val precision =
         when (rawPrecision) {
@@ -40,6 +46,7 @@ class PreferencesRepository(private val context: Context) {
           else -> rawPrecision
         }
       val haptic = prefs[Keys.HAPTIC_ENABLED] ?: true
+      val keyGlow = prefs[Keys.KEY_GLOW_ENABLED] ?: true
       val angle =
         prefs[Keys.DEFAULT_ANGLE_MODE]?.let { name -> AngleMode.entries.find { it.name == name } }
           ?: AngleMode.DEG
@@ -51,8 +58,10 @@ class PreferencesRepository(private val context: Context) {
 
       UserPreferences(
         themeMode = theme,
+        accentTheme = accent,
         precision = precision,
         hapticEnabled = haptic,
+        keyGlowEnabled = keyGlow,
         defaultAngleMode = angle,
         thousandsSeparators = grouping,
         currency = currency,
@@ -64,12 +73,20 @@ class PreferencesRepository(private val context: Context) {
     context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
   }
 
+  suspend fun setAccentTheme(accent: WizhyAccentTheme) {
+    context.dataStore.edit { it[Keys.ACCENT_THEME] = accent.name }
+  }
+
   suspend fun setPrecision(precision: Int?) {
     context.dataStore.edit { it[Keys.PRECISION] = precision ?: -1 }
   }
 
   suspend fun setHapticEnabled(enabled: Boolean) {
     context.dataStore.edit { it[Keys.HAPTIC_ENABLED] = enabled }
+  }
+
+  suspend fun setKeyGlowEnabled(enabled: Boolean) {
+    context.dataStore.edit { it[Keys.KEY_GLOW_ENABLED] = enabled }
   }
 
   suspend fun setDefaultAngleMode(mode: AngleMode) {

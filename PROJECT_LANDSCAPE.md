@@ -28,10 +28,11 @@ Source root: `app/src/main/java/in/wizhy/calculator/`
 
 | Package | Responsibility |
 | :--- | :--- |
-| `di/` | Dependency injection setup |
-| `data/` | `local/`, `preferences/`, `repository/` (history, settings) |
-| `domain/` | Calculation engine, converters, financial formulas |
-| `ui/` | Compose calculator screens, keypads, theme |
+| `ads/` | AdMob-ready abstraction (`AdConfig`, `AdPlacement`, `AdManager`, `NoOpAdManager`, `AdBannerSlot`) |
+| `di/` | Dependency injection setup (`AppContainer`) |
+| `data/` | `local/`, `preferences/`, `repository/` (history, settings, accent theme, glow toggle) |
+| `domain/` | Calculation engine, unit/number-system/offline-currency converters, financial formulas |
+| `ui/` | Full-screen dark/light Compose calculator, backlit morphing keypad, converter grid/detail/sheets, history rail, settings, tools |
 
 ---
 

@@ -5,6 +5,7 @@ import `in`.wizhy.calculator.data.preferences.UserPreferences
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
 import `in`.wizhy.calculator.ui.theme.ThemeMode
+import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,10 +44,12 @@ class CalculatorMemoryAndPreferencesTest {
   @Test
   fun userPreferencesDefaultsMatchApprovedSpec() {
     val defaults = UserPreferences()
-    assertEquals(ThemeMode.LIGHT, defaults.themeMode)
+    assertEquals(ThemeMode.DARK, defaults.themeMode)
+    assertEquals(WizhyAccentTheme.SUNSET_ORANGE, defaults.accentTheme)
     assertEquals(CurrencyOption.INR, defaults.currency)
     assertEquals(AngleMode.DEG, defaults.defaultAngleMode)
     assertTrue(defaults.hapticEnabled)
+    assertTrue(defaults.keyGlowEnabled)
     assertNull(defaults.precision)
     assertNull(defaults.memoryValue)
     assertEquals(5, CalculationType.entries.size)

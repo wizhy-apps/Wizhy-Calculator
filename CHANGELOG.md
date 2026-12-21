@@ -4,6 +4,36 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Full Reference-Matched Redesign (Phases 1–6) + AdMob-Ready Architecture
+
+### Summary
+Redesigned Wizhy Calculator to match `reference_vid_calculator.mp4` end-to-end: obsidian dark theme (`#161518`) with warm orange accent (`#F08F3A`), clean light theme, extensible color-pack registry, backlit glowing keycaps with proximity rim bleed, smooth 4×5 ↔ 5×7 Basic/Scientific morph animation, full-screen horizontal slide navigation (no bottom bar), reference-matched History screen with vertical mini operator rail, 3-column Unit Converter grid with built-in glowing keypads, smooth slide-up/down bottom-sheet pickers (with searchable A–Z currency rail), Number System (`BIN/OCT/DEC/HEX`) & offline Currency engines, frameless Settings screen, and an AdMob-ready `ads/` abstraction layer aligned with `PROJECT_COMMON_RULES.md` `v1.6`.
+
+### Features Added
+- **Extensible Color Packs:** `ui/theme/AccentTheme.kt` (`WizhyAccentTheme.SUNSET_ORANGE` default; future themes drop in easily).
+- **AdMob-Ready Layer (`ads/`):** `AdConfig.kt`, `AdPlacement.kt`, `AdManager.kt`, `NoOpAdManager.kt`, and `AdBannerSlot.kt` (collapses to `0.dp` while `adsEnabled = false`).
+- **Backlit Keycap Engine:** `ui/components/KeypadGlow.kt` & `GlowingKeyCap.kt` (radial backlit disc, luminous rim, ~420 ms trailing fade, proximity spillover onto neighbor rims, orange gradient `=`).
+- **Conversion Engines:** `NumberSystemEngine.kt` (`BIN/OCT/DEC/HEX` via `BigInteger`), offline `CurrencyEngine.kt` (46 A–Z currencies with static Dec 2026 reference rates), and expanded `UnitConverterEngine.kt` (`°R`, `°Re`, plus extra Length/Area/Volume/Weight/Speed/Pressure/Power units).
+- **Converter UI:** `UnitConverterGridScreen.kt` (3-column matte grid: 10 core video tiles + extra Wizhy unit & financial/percentage tiles), `ConverterDetailScreen.kt` (stacked bidirectional cards, vertical `AC`/`⌫` pills, Temp `+/−`, base-aware Hex `A–F` keypad, Currency `⇅` swap pill), and `UnitPickerSheet.kt` (smooth bottom slide-up/down picker with orange `Cancel`, Search & A–Z index rail).
+- **Unit Tests:** `NumberSystemEngineTest.kt` and `CurrencyEngineTest.kt`.
+
+### Features Changed
+- **Theme Defaults:** Default `ThemeMode.DARK` (`#161518`), `precision = null` (Auto — no forced `.00`), `keyGlowEnabled = true`.
+- **Calculator Screen:** Removed `↙↗` mini-window icon (Option 1); clean top bar with Sci/Basic toggle (`√π/e=` ↔ `+−/×=`), Grid icon, and 3-dot overflow menu (`History` / `Settings`); blinking orange cursor, auto-scaling font, promote-on-equals animation, and single-screen **4×5 ↔ 5×7** morph animation (Option A circular `+` with bolder glyph).
+- **Navigation Shell:** Removed 5-tab bottom navigation bar / rail; added horizontal slide transitions across all routes.
+- **History Screen:** Two-column reference layout (scrollable dark cards + right vertical mini operator rail `⌫ ÷ × − + =`).
+- **Settings & Tools Screens:** Restyled frameless obsidian dark cards; added Accent Color pack slot & Key Backlight Glow toggle.
+
+### Tests Performed
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL`**.
+- `.\gradlew.bat :app:testDebugUnitTest --no-daemon`: 28/31 passed (all new and calculator/converter/theme/navigation tests passed; 3 pre-existing unrelated failures in `ExampleRobolectricTest` and `FinancialEngineTest`).
+- Installed updated debug APK on `SM_M515F` via Wireless Debugging (`10.216.171.78:35827`): verified below.
+
+### Pre-Modification Backups
+- Saved locally under `Archive/2026-12-22_phase1_*` through `Archive/2026-12-22_phase5_*`.
+
+---
+
 ## [2026-12-22] — Calculator UI Polish: Frameless Design, Auto Precision, Big Plus Key, Single-Screen Scientific Mode
 
 ### Summary

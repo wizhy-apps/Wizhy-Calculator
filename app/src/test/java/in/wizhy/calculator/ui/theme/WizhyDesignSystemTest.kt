@@ -8,37 +8,33 @@ import org.junit.Test
 
 class WizhyDesignSystemTest {
   @Test
-  fun lightPaletteMatchesApprovedTokens() {
-    assertEquals(Color(0xFF08127E), WizhyLightPrimary)
-    assertEquals(Color(0xFF93A6FD), WizhyLightSecondary)
-    assertEquals(Color(0xFFF6F8FE), WizhyLightBackground)
+  fun darkPaletteMatchesReferenceTokens() {
+    assertEquals(Color(0xFF161518), WizhyDarkBackground)
+    assertEquals(Color(0xFF262528), WizhyDarkSurface)
+    assertEquals(Color(0xFF313035), WizhyDarkElevatedSurface)
+    assertEquals(Color(0xFFF2F2F4), WizhyDarkMainText)
+    assertEquals(Color(0xFF8E8E93), WizhyDarkSecondaryText)
+    assertEquals(Color(0xFFF08F3A), WizhyDarkPrimary)
+    assertEquals(Color(0xFFF08F3A), WizhyDarkEquals)
+    assertEquals(Color(0xFFFF6B6B), WizhyDarkError)
+  }
+
+  @Test
+  fun lightPaletteMatchesCleanWhiteTokens() {
+    assertEquals(Color(0xFFF6F6F8), WizhyLightBackground)
     assertEquals(Color(0xFFFFFFFF), WizhyLightSurface)
-    assertEquals(Color(0xFFEEF1FF), WizhyLightSoftSurface)
-    assertEquals(Color(0xFFE0E5F5), WizhyLightBorder)
-    assertEquals(Color(0xFF171C35), WizhyLightMainText)
-    assertEquals(Color(0xFF68708A), WizhyLightSecondaryText)
-    assertEquals(Color(0xFFDCE4FF), WizhyLightOperator)
-    assertEquals(Color(0xFF08127E), WizhyLightEquals)
-    assertEquals(Color(0xFFC62828), WizhyLightError)
-    assertEquals(Color(0xFF247A54), WizhyLightSuccess)
+    assertEquals(Color(0xFFECECF0), WizhyLightSoftSurface)
+    assertEquals(Color(0xFF18181B), WizhyLightMainText)
+    assertEquals(Color(0xFF6E6E75), WizhyLightSecondaryText)
+    assertEquals(Color(0xFFF08F3A), WizhyLightPrimary)
+    assertEquals(Color(0xFFF08F3A), WizhyLightEquals)
+    assertEquals(Color(0xFFD32F2F), WizhyLightError)
   }
 
   @Test
-  fun darkPaletteMatchesApprovedTokens() {
-    assertEquals(Color(0xFF93A6FD), WizhyDarkPrimary)
-    assertEquals(Color(0xFFB4C0F6), WizhyDarkSecondary)
-    assertEquals(Color(0xFF111522), WizhyDarkBackground)
-    assertEquals(Color(0xFF1C2438), WizhyDarkSurface)
-    assertEquals(Color(0xFF252F49), WizhyDarkElevatedSurface)
-    assertEquals(Color(0xFFF4F6FF), WizhyDarkMainText)
-    assertEquals(Color(0xFFA8B1CA), WizhyDarkSecondaryText)
-    assertEquals(Color(0xFF303D62), WizhyDarkOperator)
-    assertEquals(Color(0xFF93A6FD), WizhyDarkEquals)
-    assertEquals(Color(0xFFFF7777), WizhyDarkError)
-  }
-
-  @Test
-  fun themeModesAndTouchTargetsMeetSpec() {
+  fun accentThemeRegistryAndTouchTargetsMeetSpec() {
+    assertEquals(WizhyAccentTheme.SUNSET_ORANGE, WizhyAccentTheme.entries.first())
+    assertEquals(Color(0xFFF08F3A), WizhyAccentTheme.SUNSET_ORANGE.primary)
     assertEquals(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM), ThemeMode.entries)
     assertTrue(WizhyDimens.MinTouchTarget >= 48.dp)
     assertTrue(WizhyDimens.KeyMinHeight >= WizhyDimens.MinTouchTarget)

@@ -1,50 +1,37 @@
 package `in`.wizhy.calculator.ui.navigation
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import `in`.wizhy.calculator.di.AppContainer
 import `in`.wizhy.calculator.ui.calculator.CalculatorScreen
 import `in`.wizhy.calculator.ui.calculator.CalculatorViewModel
-import `in`.wizhy.calculator.ui.converter.ConverterScreen
+import `in`.wizhy.calculator.ui.converter.ConverterDetailScreen
 import `in`.wizhy.calculator.ui.converter.ConverterViewModel
+import `in`.wizhy.calculator.ui.converter.UnitConverterGridScreen
 import `in`.wizhy.calculator.ui.history.HistoryScreen
 import `in`.wizhy.calculator.ui.history.HistoryViewModel
 import `in`.wizhy.calculator.ui.settings.SettingsScreen
 import `in`.wizhy.calculator.ui.settings.SettingsViewModel
-import `in`.wizhy.calculator.ui.theme.WizhyTheme
 import `in`.wizhy.calculator.ui.tools.ToolsScreen
 import `in`.wizhy.calculator.ui.tools.ToolsViewModel
 
+private const val ROUTE_CONVERT_DETAIL = "convert_detail"
+
 /**
- * Adaptive 5-destination navigation shell.
- * Uses Bottom NavigationBar on compact widths (<600dp) and NavigationRail on expanded widths,
- * preserving active tab state across switches.
+ * Full-screen reference-matched navigation shell (no bottom bar).
+ * Uses smooth horizontal slide transitions matching the reference calculator video.
  */
 @Composable
 fun WizhyAppShell(
@@ -52,10 +39,6 @@ fun WizhyAppShell(
   modifier: Modifier = Modifier,
   navController: NavHostController = rememberNavController(),
 ) {
-  val navBackStackEntry by navController.currentBackStackEntryAsState()
-  val currentDestination = navBackStackEntry?.destination
-  val destinations = WizhyDestination.entries
-
   val calculatorViewModel: CalculatorViewModel =
     viewModel(
       factory =
@@ -91,123 +74,115 @@ fun WizhyAppShell(
         ),
     )
 
-  fun navigateTo(destination: WizhyDestination) {
-    navController.navigate(destination.route) {
-      popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-      launchSingleTop = true
-      restoreState = true
+  val slideSpec = tween<IntOffset>(durationMillis = 260, easing = FastOutSlowInEasing)
+  val fadeSpec = tween<Float>(durationMillis = 200)
+
+  NavHost(
+    navController = navController,
+    startDestination = WizhyDestination.CALCULATE.route,
+    modifier = modifier.fillMaxSize(),
+    enterTransition = {
+      slideIntoContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = slideSpec,
+      ) + fadeIn(animationSpec = fadeSpec)
+    },
+    exitTransition = {
+      slideOutOfContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Left,
+        animationSpec = slideSpec,
+        targetOffset = { it / 4 },
+      ) + fadeOut(animationSpec = fadeSpec)
+    },
+    popEnterTransition = {
+      slideIntoContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = slideSpec,
+        initialOffset = { it / 4 },
+      ) + fadeIn(animationSpec = fadeSpec)
+    },
+    popExitTransition = {
+      slideOutOfContainer(
+        towards = AnimatedContentTransitionScope.SlideDirection.Right,
+        animationSpec = slideSpec,
+      ) + fadeOut(animationSpec = fadeSpec)
+    },
+  ) {
+    composable(WizhyDestination.CALCULATE.route) {
+      CalculatorScreen(
+        viewModel = calculatorViewModel,
+        onOpenConverterGrid = {
+          navController.navigate(WizhyDestination.CONVERT.route) { launchSingleTop = true }
+        },
+        onOpenHistory = {
+          navController.navigate(WizhyDestination.HISTORY.route) { launchSingleTop = true }
+        },
+        onOpenSettings = {
+          navController.navigate(WizhyDestination.SETTINGS.route) { launchSingleTop = true }
+        },
+      )
     }
-  }
 
-  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    val useNavRail = maxWidth >= 600.dp
+    composable(WizhyDestination.CONVERT.route) {
+      UnitConverterGridScreen(
+        onBack = { navController.popBackStack() },
+        onOpenCurrency = {
+          converterViewModel.openCurrency()
+          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+        },
+        onOpenNumberSystem = {
+          converterViewModel.openNumberSystem()
+          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+        },
+        onOpenUnitCategory = { category ->
+          converterViewModel.selectCategory(category)
+          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+        },
+        onOpenTool = { tab ->
+          toolsViewModel.selectTab(tab)
+          navController.navigate(WizhyDestination.TOOLS.route) { launchSingleTop = true }
+        },
+      )
+    }
 
-    Scaffold(
-      containerColor = MaterialTheme.colorScheme.background,
-      bottomBar = {
-        if (!useNavRail) {
-          NavigationBar(
-            containerColor = WizhyTheme.colors.glassSurface,
-            tonalElevation = 0.dp,
-          ) {
-            destinations.forEach { dest ->
-              val selected =
-                currentDestination?.hierarchy?.any { it.route == dest.route } == true
-              NavigationBarItem(
-                selected = selected,
-                onClick = { navigateTo(dest) },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                    contentDescription = dest.label,
-                  )
-                },
-                label = {
-                  Text(
-                    text = dest.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                },
-                colors =
-                  NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = WizhyTheme.colors.operatorKey,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                  ),
-              )
-            }
-          }
-        }
-      },
-    ) { innerPadding ->
-      Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-        if (useNavRail) {
-          NavigationRail(
-            modifier = Modifier.fillMaxHeight(),
-            containerColor = WizhyTheme.colors.glassSurface,
-          ) {
-            destinations.forEach { dest ->
-              val selected =
-                currentDestination?.hierarchy?.any { it.route == dest.route } == true
-              NavigationRailItem(
-                selected = selected,
-                onClick = { navigateTo(dest) },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                    contentDescription = dest.label,
-                  )
-                },
-                label = {
-                  Text(
-                    text = dest.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                  )
-                },
-                colors =
-                  NavigationRailItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = WizhyTheme.colors.operatorKey,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                  ),
-              )
-            }
-          }
-        }
+    composable(ROUTE_CONVERT_DETAIL) {
+      ConverterDetailScreen(
+        viewModel = converterViewModel,
+        onBack = { navController.popBackStack() },
+      )
+    }
 
-        NavHost(
-          navController = navController,
-          startDestination = WizhyDestination.CALCULATE.route,
-          modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-          composable(WizhyDestination.CALCULATE.route) {
-            CalculatorScreen(viewModel = calculatorViewModel)
+    composable(WizhyDestination.TOOLS.route) {
+      ToolsScreen(
+        viewModel = toolsViewModel,
+        onBack = { navController.popBackStack() },
+      )
+    }
+
+    composable(WizhyDestination.HISTORY.route) {
+      HistoryScreen(
+        viewModel = historyViewModel,
+        onBack = { navController.popBackStack() },
+        onReuseExpression = { expr ->
+          calculatorViewModel.reuseExpression(expr)
+          navController.popBackStack()
+        },
+        onOperatorAction = { symbol ->
+          when (symbol) {
+            "⌫" -> calculatorViewModel.onBackspace()
+            "=" -> calculatorViewModel.onEquals()
+            else -> calculatorViewModel.onOperator(symbol)
           }
-          composable(WizhyDestination.CONVERT.route) {
-            ConverterScreen(viewModel = converterViewModel)
-          }
-          composable(WizhyDestination.TOOLS.route) { ToolsScreen(viewModel = toolsViewModel) }
-          composable(WizhyDestination.HISTORY.route) {
-            HistoryScreen(
-              viewModel = historyViewModel,
-              onReuseExpression = { expr ->
-                calculatorViewModel.reuseExpression(expr)
-                navigateTo(WizhyDestination.CALCULATE)
-              },
-            )
-          }
-          composable(WizhyDestination.SETTINGS.route) {
-            SettingsScreen(viewModel = settingsViewModel)
-          }
-        }
-      }
+          navController.popBackStack()
+        },
+      )
+    }
+
+    composable(WizhyDestination.SETTINGS.route) {
+      SettingsScreen(
+        viewModel = settingsViewModel,
+        onBack = { navController.popBackStack() },
+      )
     }
   }
 }

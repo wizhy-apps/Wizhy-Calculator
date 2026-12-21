@@ -12,9 +12,11 @@ data class CalculatorUiState(
   val isJustEvaluated: Boolean = false,
   val lastExactResult: String? = null,
   val isScientificExpanded: Boolean = false,
+  val isInverseSci: Boolean = false,
   val angleMode: AngleMode = AngleMode.DEG,
   val memoryValue: String? = null,
   val precision: Int? = null,
   val thousandsSeparators: Boolean = false,
   val hapticEnabled: Boolean = true,
+  val keyGlowEnabled: Boolean = true,
 )

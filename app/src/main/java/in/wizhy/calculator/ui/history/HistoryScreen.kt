@@ -1,29 +1,30 @@
 package `in`.wizhy.calculator.ui.history
 
-import android.content.Intent
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,51 +41,48 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.wizhy.calculator.ads.AdBannerSlot
+import `in`.wizhy.calculator.ads.AdPlacement
 import `in`.wizhy.calculator.data.local.CalculationType
 import `in`.wizhy.calculator.data.local.HistoryEntity
 import `in`.wizhy.calculator.ui.components.EmptyStateView
-import `in`.wizhy.calculator.ui.components.WizhyGlassCard
-import `in`.wizhy.calculator.ui.components.WizhyScreenHeader
-import `in`.wizhy.calculator.ui.theme.WizhyDimens
+import `in`.wizhy.calculator.ui.components.GlowingKeyCap
+import `in`.wizhy.calculator.ui.components.GlowingKeyVariant
+import `in`.wizhy.calculator.ui.components.rememberKeypadGlowController
+import `in`.wizhy.calculator.ui.theme.WizhyTheme
 import kotlinx.coroutines.launch
-import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
+/**
+ * Reference-matched History screen featuring scrollable dark rounded cards on the left
+ * and a vertical mini operator rail (⌫, ÷, ×, −, +, =) on the right.
+ */
 @Composable
 fun HistoryScreen(
   viewModel: HistoryViewModel,
   onReuseExpression: (String) -> Unit,
+  onBack: () -> Unit = {},
+  onOperatorAction: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val clipboardManager = LocalClipboardManager.current
-  val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   var showClearConfirm by remember { mutableStateOf(false) }
-
-  fun copyItem(item: HistoryEntity) {
-    clipboardManager.setText(AnnotatedString(item.result))
-    scope.launch {
-      snackbarHostState.currentSnackbarData?.dismiss()
-      snackbarHostState.showSnackbar("Copied: ${item.result}")
-    }
-  }
-
-  fun shareItem(item: HistoryEntity) {
-    val text = "${item.expression} = ${item.result}"
-    val intent =
-      Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-      }
-    context.startActivity(Intent.createChooser(intent, "Share Calculation"))
-  }
+  val glowController = rememberKeypadGlowController(enabled = true)
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
@@ -92,87 +90,160 @@ fun HistoryScreen(
     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
   ) { innerPadding ->
     Column(
-      modifier = Modifier.fillMaxSize().padding(innerPadding).padding(WizhyDimens.SpaceLg),
-      verticalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceMd),
+      modifier = Modifier.fillMaxSize().padding(innerPadding),
     ) {
-      WizhyScreenHeader(
-        title = "History",
-        subtitle = "Persistent offline calculation log",
-        trailingContent = {
-          if (state.items.isNotEmpty()) {
-            IconButton(onClick = { showClearConfirm = true }) {
-              Icon(
-                imageVector = Icons.Outlined.DeleteSweep,
-                contentDescription = "Clear all history",
-                tint = MaterialTheme.colorScheme.error,
-              )
-            }
-          }
-        },
-      )
-
+      // Top bar: ← History | Trash icon
       Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceXs),
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        FilterChip(
-          selected = state.selectedFilter == null,
-          onClick = { viewModel.setFilter(null) },
-          label = { Text("All") },
-          colors =
-            FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primary,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        )
-        CalculationType.entries.forEach { type ->
-          FilterChip(
-            selected = state.selectedFilter == type,
-            onClick = { viewModel.setFilter(type) },
-            label = { Text(type.label) },
-            colors =
-              FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-              ),
+        IconButton(onClick = onBack) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = "Back",
+            tint = MaterialTheme.colorScheme.onBackground,
           )
         }
-      }
-
-      if (state.items.isEmpty()) {
-        EmptyStateView(
-          icon = Icons.Outlined.History,
-          title = "No calculations yet",
-          description =
-            "Evaluated calculations from Basic & Scientific modes (and saved Tools/Converter items) will appear here.",
+        Text(
+          text = "History",
+          style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.Medium,
+          color = MaterialTheme.colorScheme.onBackground,
+          modifier = Modifier.weight(1f).padding(start = 4.dp),
         )
-      } else {
-        LazyColumn(
-          modifier = Modifier.fillMaxSize(),
-          verticalArrangement = Arrangement.spacedBy(WizhyDimens.SpaceSm),
-        ) {
-          items(state.items, key = { it.id }) { item ->
-            HistoryItemCard(
-              item = item,
-              canReuse =
-                item.type == CalculationType.BASIC.name ||
-                  item.type == CalculationType.SCIENTIFIC.name,
-              onReuse = { onReuseExpression(item.expression) },
-              onCopy = { copyItem(item) },
-              onShare = { shareItem(item) },
-              onDelete = { viewModel.deleteItem(item.id) },
+        if (state.items.isNotEmpty()) {
+          IconButton(onClick = { showClearConfirm = true }) {
+            Icon(
+              imageVector = Icons.Outlined.DeleteOutline,
+              contentDescription = "Clear all history",
+              tint = MaterialTheme.colorScheme.onBackground,
             )
           }
         }
       }
+
+      // Main two-column body: History cards (left) + Mini operator rail (right)
+      Row(
+        modifier =
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        // Left scrollable history list with subtle top fade
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+          if (state.items.isEmpty()) {
+            EmptyStateView(
+              icon = Icons.Outlined.History,
+              title = "No history yet",
+              description = "Completed calculations will appear here.",
+            )
+          } else {
+            LazyColumn(
+              modifier = Modifier.fillMaxSize(),
+              reverseLayout = false,
+              contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              items(state.items, key = { it.id }) { item ->
+                ReferenceHistoryCard(
+                  item = item,
+                  onClick = {
+                    val canReuse =
+                      item.type == CalculationType.BASIC.name ||
+                        item.type == CalculationType.SCIENTIFIC.name
+                    if (canReuse) {
+                      onReuseExpression(item.expression)
+                    } else {
+                      clipboardManager.setText(AnnotatedString(item.result))
+                      scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Copied: ${item.result}")
+                      }
+                    }
+                  },
+                )
+              }
+            }
+            // Subtle top fade edge matching the reference video
+            Box(
+              modifier =
+                Modifier.fillMaxWidth()
+                  .height(24.dp)
+                  .align(Alignment.TopCenter)
+                  .background(
+                    Brush.verticalGradient(
+                      colors =
+                        listOf(
+                          MaterialTheme.colorScheme.background,
+                          Color.Transparent,
+                        ),
+                    ),
+                  ),
+            )
+          }
+        }
+
+        // Right vertical mini operator rail (⌫, ÷, ×, −, +, =)
+        Column(
+          modifier = Modifier.width(62.dp).fillMaxHeight().padding(bottom = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          val ops = listOf("⌫", "÷", "×", "−", "+", "=")
+          ops.forEach { symbol ->
+            val isEquals = symbol == "="
+            GlowingKeyCap(
+              label = symbol,
+              onClick = { onOperatorAction(symbol) },
+              variant = if (isEquals) GlowingKeyVariant.EQUALS else GlowingKeyVariant.OPERATOR,
+              contentDescriptionText =
+                when (symbol) {
+                  "⌫" -> "Backspace"
+                  "÷" -> "Divide"
+                  "×" -> "Multiply"
+                  "−" -> "Subtract"
+                  "+" -> "Add"
+                  else -> "Equals"
+                },
+              fontSize = if (symbol == "+") 28.sp else 24.sp,
+              glowController = glowController,
+              glowEnabled = true,
+              modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+              iconContent =
+                if (symbol == "⌫") {
+                  { tint ->
+                    Icon(
+                      imageVector = Icons.Outlined.Backspace,
+                      contentDescription = "Backspace",
+                      tint = tint,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                } else {
+                  null
+                },
+            )
+          }
+        }
+      }
+
+      // AdMob-ready bottom banner slot (0dp when disabled)
+      AdBannerSlot(placement = AdPlacement.HISTORY_BOTTOM)
     }
   }
 
   if (showClearConfirm) {
     AlertDialog(
       onDismissRequest = { showClearConfirm = false },
-      title = { Text("Clear all history?") },
-      text = { Text("This will permanently remove all saved calculations from this device.") },
+      containerColor = WizhyTheme.colors.cardSurface,
+      title = { Text("Clear all history?", color = MaterialTheme.colorScheme.onSurface) },
+      text = {
+        Text(
+          "This will permanently remove all saved calculations from this device.",
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      },
       confirmButton = {
         TextButton(
           onClick = {
@@ -184,89 +255,53 @@ fun HistoryScreen(
         }
       },
       dismissButton = {
-        TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") }
+        TextButton(onClick = { showClearConfirm = false }) {
+          Text("Cancel", color = WizhyTheme.colors.accent)
+        }
       },
     )
   }
 }
 
 @Composable
-private fun HistoryItemCard(
+private fun ReferenceHistoryCard(
   item: HistoryEntity,
-  canReuse: Boolean,
-  onReuse: () -> Unit,
-  onCopy: () -> Unit,
-  onShare: () -> Unit,
-  onDelete: () -> Unit,
+  onClick: () -> Unit,
 ) {
   val dateText =
     remember(item.timestampMillis) {
-      DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-        .format(Date(item.timestampMillis))
+      SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(item.timestampMillis))
     }
 
-  WizhyGlassCard(modifier = Modifier.fillMaxWidth()) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      AssistChip(
-        onClick = {},
-        label = { Text(item.type, style = MaterialTheme.typography.labelSmall) },
-      )
-      Text(
-        text = dateText,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-    Spacer(modifier = Modifier.height(WizhyDimens.SpaceXs))
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(WizhyTheme.colors.cardSurface)
+        .clickable(onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 14.dp),
+  ) {
     Text(
       text = item.expression,
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
     )
+    Spacer(modifier = Modifier.height(4.dp))
     Text(
-      text = "= ${item.result}",
+      text = item.result,
       style = MaterialTheme.typography.titleLarge,
-      fontWeight = FontWeight.Bold,
+      fontWeight = FontWeight.Medium,
       color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
     )
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.End,
-    ) {
-      if (canReuse) {
-        IconButton(onClick = onReuse) {
-          Icon(
-            imageVector = Icons.Outlined.Replay,
-            contentDescription = "Reuse calculation",
-            tint = MaterialTheme.colorScheme.primary,
-          )
-        }
-      }
-      IconButton(onClick = onCopy) {
-        Icon(
-          imageVector = Icons.Outlined.ContentCopy,
-          contentDescription = "Copy result",
-          tint = MaterialTheme.colorScheme.primary,
-        )
-      }
-      IconButton(onClick = onShare) {
-        Icon(
-          imageVector = Icons.Outlined.Share,
-          contentDescription = "Share calculation",
-          tint = MaterialTheme.colorScheme.primary,
-        )
-      }
-      IconButton(onClick = onDelete) {
-        Icon(
-          imageVector = Icons.Outlined.Delete,
-          contentDescription = "Delete entry",
-          tint = MaterialTheme.colorScheme.error,
-        )
-      }
-    }
+    Spacer(modifier = Modifier.height(6.dp))
+    Text(
+      text = dateText,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+    )
   }
 }

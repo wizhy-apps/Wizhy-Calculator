@@ -9,13 +9,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-private val WizhyLightColorScheme =
+private fun buildLightColorScheme(accentTheme: WizhyAccentTheme) =
   lightColorScheme(
-    primary = WizhyLightPrimary,
-    onPrimary = Color.White,
+    primary = accentTheme.primary,
+    onPrimary = accentTheme.onPrimary,
     primaryContainer = WizhyLightOperator,
-    onPrimaryContainer = WizhyLightPrimary,
-    secondary = WizhyLightSecondary,
+    onPrimaryContainer = WizhyLightMainText,
+    secondary = accentTheme.primaryHighlight,
     onSecondary = WizhyLightMainText,
     secondaryContainer = WizhyLightSoftSurface,
     onSecondaryContainer = WizhyLightMainText,
@@ -30,13 +30,13 @@ private val WizhyLightColorScheme =
     onError = Color.White,
   )
 
-private val WizhyDarkColorScheme =
+private fun buildDarkColorScheme(accentTheme: WizhyAccentTheme) =
   darkColorScheme(
-    primary = WizhyDarkPrimary,
-    onPrimary = WizhyDarkBackground,
+    primary = accentTheme.primary,
+    onPrimary = accentTheme.onPrimary,
     primaryContainer = WizhyDarkOperator,
     onPrimaryContainer = WizhyDarkMainText,
-    secondary = WizhyDarkSecondary,
+    secondary = accentTheme.primaryHighlight,
     onSecondary = WizhyDarkBackground,
     secondaryContainer = WizhyDarkElevatedSurface,
     onSecondaryContainer = WizhyDarkMainText,
@@ -60,12 +60,13 @@ object WizhyTheme {
 }
 
 /**
- * Root theme for Wizhy Calculator. Preserves the approved blue brand identity
- * without Android dynamic color overrides.
+ * Root theme for Wizhy Calculator.
+ * Defaults to obsidian Dark mode with Sunset Orange accent, supporting future color packs.
  */
 @Composable
 fun WizhyTheme(
-  themeMode: ThemeMode = ThemeMode.LIGHT,
+  themeMode: ThemeMode = ThemeMode.DARK,
+  accentTheme: WizhyAccentTheme = WizhyAccentTheme.SUNSET_ORANGE,
   content: @Composable () -> Unit,
 ) {
   val useDarkTheme =
@@ -75,8 +76,11 @@ fun WizhyTheme(
       ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
-  val colorScheme = if (useDarkTheme) WizhyDarkColorScheme else WizhyLightColorScheme
-  val extendedColors = if (useDarkTheme) DarkWizhyExtendedColors else LightWizhyExtendedColors
+  val colorScheme =
+    if (useDarkTheme) buildDarkColorScheme(accentTheme) else buildLightColorScheme(accentTheme)
+  val extendedColors =
+    if (useDarkTheme) buildDarkWizhyExtendedColors(accentTheme)
+    else buildLightWizhyExtendedColors(accentTheme)
 
   CompositionLocalProvider(LocalWizhyColors provides extendedColors) {
     MaterialTheme(

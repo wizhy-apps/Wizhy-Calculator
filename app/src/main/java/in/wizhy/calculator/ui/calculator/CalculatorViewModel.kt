@@ -26,7 +26,10 @@ class CalculatorViewModel(
 
   private val binaryOps = setOf('+', '−', '×', '÷', '^')
   private val funcPrefixes =
-    listOf("asin(", "acos(", "atan(", "sqrt(", "root(", "sin(", "cos(", "tan(", "log(", "abs(", "ln(")
+    listOf(
+      "asin(", "acos(", "atan(", "sqrt(", "root(", "sin(", "cos(", "tan(", "log(", "abs(", "ln(",
+      "10^(", "e^(",
+    )
   private var initializedFromPrefs = false
 
   init {
@@ -42,6 +45,7 @@ class CalculatorViewModel(
                 precision = prefs.precision,
                 thousandsSeparators = prefs.thousandsSeparators,
                 hapticEnabled = prefs.hapticEnabled,
+                keyGlowEnabled = prefs.keyGlowEnabled,
                 angleMode = angle,
               )
             if (updated.expression.isNotBlank() && updated.errorMessage == null) {
@@ -74,6 +78,21 @@ class CalculatorViewModel(
     _uiState.update { it.copy(isScientificExpanded = !it.isScientificExpanded) }
   }
 
+  fun onToggleInverse() {
+    _uiState.update { it.copy(isInverseSci = !it.isInverseSci) }
+  }
+
+  fun onSetAngleMode(mode: AngleMode) {
+    _uiState.update { state ->
+      if (state.angleMode == mode) return@update state
+      if (state.expression.isBlank()) {
+        state.copy(angleMode = mode)
+      } else {
+        updateWithPreview(state, state.expression, state.isJustEvaluated, mode)
+      }
+    }
+  }
+
   fun onToggleAngleMode() {
     _uiState.update { state ->
       val nextMode = if (state.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
@@ -96,6 +115,22 @@ class CalculatorViewModel(
           baseExpr.dropLast(1) + digit
         } else {
           baseExpr + digit
+        }
+      updateWithPreview(state, nextExpr, isJustEvaluated = false)
+    }
+  }
+
+  fun onDoubleZero() {
+    _uiState.update { state ->
+      val baseExpr = if (state.isJustEvaluated) "" else state.expression
+      val nextExpr =
+        when {
+          baseExpr.isEmpty() -> "0"
+          baseExpr == "0" -> "0"
+          baseExpr.endsWith("0") && isStandaloneZeroAtEnd(baseExpr) -> baseExpr
+          baseExpr.last() in binaryOps || baseExpr.last() == '(' || baseExpr.last() == ',' ->
+            baseExpr + "0"
+          else -> baseExpr + "00"
         }
       updateWithPreview(state, nextExpr, isJustEvaluated = false)
     }
@@ -170,6 +205,32 @@ class CalculatorViewModel(
           baseExpr.dropLast(1) + "$name("
         } else {
           baseExpr + "$name("
+        }
+      updateWithPreview(state, nextExpr, isJustEvaluated = false)
+    }
+  }
+
+  fun onTenPowerX() {
+    _uiState.update { state ->
+      val baseExpr = if (state.isJustEvaluated) "" else state.expression
+      val nextExpr =
+        if (baseExpr.isNotEmpty() && baseExpr.last() == '.') {
+          baseExpr.dropLast(1) + "10^("
+        } else {
+          baseExpr + "10^("
+        }
+      updateWithPreview(state, nextExpr, isJustEvaluated = false)
+    }
+  }
+
+  fun onEPowerX() {
+    _uiState.update { state ->
+      val baseExpr = if (state.isJustEvaluated) "" else state.expression
+      val nextExpr =
+        if (baseExpr.isNotEmpty() && baseExpr.last() == '.') {
+          baseExpr.dropLast(1) + "e^("
+        } else {
+          baseExpr + "e^("
         }
       updateWithPreview(state, nextExpr, isJustEvaluated = false)
     }

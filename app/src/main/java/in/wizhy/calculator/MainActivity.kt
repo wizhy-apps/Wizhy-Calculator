@@ -15,13 +15,14 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     val container = (application as WizhyApplication).container
+    container.adManager.initialize()
 
     setContent {
       val prefs by
         container.preferencesRepository.preferences.collectAsStateWithLifecycle(
           initialValue = UserPreferences(),
         )
-      WizhyTheme(themeMode = prefs.themeMode) {
+      WizhyTheme(themeMode = prefs.themeMode, accentTheme = prefs.accentTheme) {
         WizhyAppShell(appContainer = container)
       }
     }

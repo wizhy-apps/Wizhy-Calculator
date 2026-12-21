@@ -22,7 +22,11 @@ class MainActivity : ComponentActivity() {
         container.preferencesRepository.preferences.collectAsStateWithLifecycle(
           initialValue = UserPreferences(),
         )
-      WizhyTheme(themeMode = prefs.themeMode, accentTheme = prefs.accentTheme) {
+      WizhyTheme(
+        themeMode = prefs.themeMode,
+        accentTheme = prefs.accentTheme,
+        lightPalette = prefs.lightPalette,
+      ) {
         WizhyAppShell(appContainer = container)
       }
     }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
+import `in`.wizhy.calculator.ui.theme.LightThemePalette
 import `in`.wizhy.calculator.ui.theme.ThemeMode
 import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class PreferencesRepository(private val context: Context) {
   private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val LIGHT_PALETTE = stringPreferencesKey("light_palette")
     val ACCENT_THEME = stringPreferencesKey("accent_theme")
     val PRECISION = intPreferencesKey("precision") // -1 means Automatic
     val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
@@ -35,6 +37,9 @@ class PreferencesRepository(private val context: Context) {
       val theme =
         prefs[Keys.THEME_MODE]?.let { name -> ThemeMode.entries.find { it.name == name } }
           ?: ThemeMode.DARK
+      val lightPalette =
+        prefs[Keys.LIGHT_PALETTE]?.let { name -> LightThemePalette.entries.find { it.name == name } }
+          ?: LightThemePalette.WARM_GRAY
       val accent =
         prefs[Keys.ACCENT_THEME]?.let { name -> WizhyAccentTheme.entries.find { it.name == name } }
           ?: WizhyAccentTheme.SUNSET_ORANGE
@@ -58,6 +63,7 @@ class PreferencesRepository(private val context: Context) {
 
       UserPreferences(
         themeMode = theme,
+        lightPalette = lightPalette,
         accentTheme = accent,
         precision = precision,
         hapticEnabled = haptic,
@@ -71,6 +77,10 @@ class PreferencesRepository(private val context: Context) {
 
   suspend fun setThemeMode(mode: ThemeMode) {
     context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+  }
+
+  suspend fun setLightPalette(palette: LightThemePalette) {
+    context.dataStore.edit { it[Keys.LIGHT_PALETTE] = palette.name }
   }
 
   suspend fun setAccentTheme(accent: WizhyAccentTheme) {

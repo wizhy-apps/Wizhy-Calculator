@@ -2,6 +2,7 @@ package `in`.wizhy.calculator.data.preferences
 
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
+import `in`.wizhy.calculator.ui.theme.LightThemePalette
 import `in`.wizhy.calculator.ui.theme.ThemeMode
 import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 
@@ -12,6 +13,7 @@ import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
  */
 data class UserPreferences(
   val themeMode: ThemeMode = ThemeMode.DARK,
+  val lightPalette: LightThemePalette = LightThemePalette.WARM_GRAY,
   val accentTheme: WizhyAccentTheme = WizhyAccentTheme.SUNSET_ORANGE,
   val precision: Int? = null, // null = Automatic
   val hapticEnabled: Boolean = true,

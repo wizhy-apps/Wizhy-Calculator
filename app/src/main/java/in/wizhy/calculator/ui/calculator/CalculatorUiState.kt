@@ -6,6 +6,7 @@ import `in`.wizhy.calculator.domain.math.AngleMode
 @Immutable
 data class CalculatorUiState(
   val expression: String = "",
+  val cursorPosition: Int = 0,
   val resultDisplay: String = "0",
   val previewResult: String = "",
   val errorMessage: String? = null,

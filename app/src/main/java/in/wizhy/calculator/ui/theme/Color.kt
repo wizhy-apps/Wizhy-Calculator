@@ -39,4 +39,4 @@ val WizhyLightSecondary = Color(0xFFF59A4B)
 val WizhyLightEquals = Color(0xFFF08F3A)
 val WizhyLightError = Color(0xFFD32F2F)
 val WizhyLightSuccess = Color(0xFF247A54)
-val WizhyLightUtilityStrip = Color(0xFFEBF4FF) // Soft light sky blue matching Dribbble reference
+val WizhyLightUtilityStrip = Color(0xFFEFEFF2) // Warm soft gray default (Option A)

@@ -51,6 +51,7 @@ import `in`.wizhy.calculator.ads.AdBannerSlot
 import `in`.wizhy.calculator.ads.AdPlacement
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
+import `in`.wizhy.calculator.ui.theme.LightThemePalette
 import `in`.wizhy.calculator.ui.theme.ThemeMode
 import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import `in`.wizhy.calculator.ui.theme.WizhyTheme
@@ -118,6 +119,49 @@ fun SettingsScreen(
                 selected = prefs.themeMode == mode,
                 onClick = { viewModel.setThemeMode(mode) },
               )
+            }
+          }
+          Spacer(modifier = Modifier.height(12.dp))
+          Text(
+            text = "Light Theme Style",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            LightThemePalette.entries.forEach { palette ->
+              val selected = prefs.lightPalette == palette
+              Row(
+                modifier =
+                  Modifier.clip(RoundedCornerShape(20.dp))
+                    .background(
+                      if (selected) WizhyTheme.colors.accent.copy(alpha = 0.16f)
+                      else WizhyTheme.colors.cardPressed,
+                    )
+                    .clickable {
+                      viewModel.setLightPalette(palette)
+                      if (prefs.themeMode == ThemeMode.DARK) {
+                        viewModel.setThemeMode(ThemeMode.LIGHT)
+                      }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Box(
+                  modifier = Modifier.size(14.dp).clip(CircleShape).background(palette.topAreaBg),
+                )
+                Text(
+                  text = palette.label,
+                  style = MaterialTheme.typography.labelMedium,
+                  color =
+                    if (selected) WizhyTheme.colors.accent
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+              }
             }
           }
           Spacer(modifier = Modifier.height(12.dp))

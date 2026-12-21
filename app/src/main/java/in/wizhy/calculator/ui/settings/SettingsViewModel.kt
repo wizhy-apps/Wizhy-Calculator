@@ -8,6 +8,7 @@ import `in`.wizhy.calculator.data.preferences.UserPreferences
 import `in`.wizhy.calculator.data.repository.HistoryRepository
 import `in`.wizhy.calculator.domain.financial.CurrencyOption
 import `in`.wizhy.calculator.domain.math.AngleMode
+import `in`.wizhy.calculator.ui.theme.LightThemePalette
 import `in`.wizhy.calculator.ui.theme.ThemeMode
 import `in`.wizhy.calculator.ui.theme.WizhyAccentTheme
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +29,10 @@ class SettingsViewModel(
 
   fun setThemeMode(mode: ThemeMode) {
     viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+  }
+
+  fun setLightPalette(palette: LightThemePalette) {
+    viewModelScope.launch { preferencesRepository.setLightPalette(palette) }
   }
 
   fun setAccentTheme(accent: WizhyAccentTheme) {

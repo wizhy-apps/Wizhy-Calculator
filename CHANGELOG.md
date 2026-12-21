@@ -4,6 +4,25 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Movable Expression Cursor & Multi-Style Light Themes (Warm Gray + Pure Cream)
+
+### Summary
+Added full tap-to-edit movable cursor support inside the calculator expression (without popping up the system keyboard) and replaced the sky-blue Light tint with two selectable Light theme palettes (`Warm Gray` — Option A, and `Pure Cream` — Option B) persisted in DataStore and switchable in Settings.
+
+### Features Added
+- **Movable Cursor Editing:** Added `cursorPosition` to `CalculatorUiState`, `onCursorPositionChange(position)` to `CalculatorViewModel`, and updated all input/operator/function/bracket/sign/backspace handlers to edit directly at the cursor position. `CalculatorDisplay` uses `onTextLayout` + `detectTapGestures` to place the blinking orange cursor right where the user taps (tap the result line to copy).
+- **Selectable Light Theme Styles (`LightThemePalette`):** Added `WARM_GRAY` (`#EFEFF2` / `#FFFFFF`) and `PURE_CREAM` (`#F5F2EC` / `#FFFDF9`) in `ui/theme/AccentTheme.kt`, persisted via `PreferencesRepository`, wired through `WizhyTheme`, and exposed as swatch chips under `⋮ → Settings → Appearance → Light Theme Style`.
+- **Unit Tests:** Added `CalculatorCursorEditingTest.kt` covering mid-expression insert/backspace, cursor at start, and Light theme palette entries.
+
+### Verification
+- `.\gradlew.bat :app:testDebugUnitTest --tests CalculatorCursorEditingTest --tests WizhyDesignSystemTest --tests CalculatorMemoryAndPreferencesTest :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 1m 25s`**.
+- Installed on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+### Pre-Modification Backup
+- Saved under `Archive/2026-12-22_movable_cursor_light_themes_backup/`.
+
+---
+
 ## [2026-12-22] — Full-Width Tinted Upper Area & 75%-Sized Utility Buttons
 
 ### Summary

@@ -9,23 +9,26 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-private fun buildLightColorScheme(accentTheme: WizhyAccentTheme) =
+private fun buildLightColorScheme(
+  accentTheme: WizhyAccentTheme,
+  lightPalette: LightThemePalette,
+) =
   lightColorScheme(
     primary = accentTheme.primary,
     onPrimary = accentTheme.onPrimary,
-    primaryContainer = WizhyLightOperator,
-    onPrimaryContainer = WizhyLightMainText,
+    primaryContainer = lightPalette.operatorFill,
+    onPrimaryContainer = lightPalette.mainText,
     secondary = accentTheme.primaryHighlight,
-    onSecondary = WizhyLightMainText,
-    secondaryContainer = WizhyLightSoftSurface,
-    onSecondaryContainer = WizhyLightMainText,
-    background = WizhyLightBackground,
-    onBackground = WizhyLightMainText,
-    surface = WizhyLightSurface,
-    onSurface = WizhyLightMainText,
-    surfaceVariant = WizhyLightSoftSurface,
-    onSurfaceVariant = WizhyLightSecondaryText,
-    outline = WizhyLightBorder,
+    onSecondary = lightPalette.mainText,
+    secondaryContainer = lightPalette.operatorFill,
+    onSecondaryContainer = lightPalette.mainText,
+    background = lightPalette.keypadBg,
+    onBackground = lightPalette.mainText,
+    surface = lightPalette.keypadBg,
+    onSurface = lightPalette.mainText,
+    surfaceVariant = lightPalette.topAreaBg,
+    onSurfaceVariant = lightPalette.secondaryText,
+    outline = lightPalette.border,
     error = WizhyLightError,
     onError = Color.White,
   )
@@ -67,6 +70,7 @@ object WizhyTheme {
 fun WizhyTheme(
   themeMode: ThemeMode = ThemeMode.DARK,
   accentTheme: WizhyAccentTheme = WizhyAccentTheme.SUNSET_ORANGE,
+  lightPalette: LightThemePalette = LightThemePalette.WARM_GRAY,
   content: @Composable () -> Unit,
 ) {
   val useDarkTheme =
@@ -77,10 +81,11 @@ fun WizhyTheme(
     }
 
   val colorScheme =
-    if (useDarkTheme) buildDarkColorScheme(accentTheme) else buildLightColorScheme(accentTheme)
+    if (useDarkTheme) buildDarkColorScheme(accentTheme)
+    else buildLightColorScheme(accentTheme, lightPalette)
   val extendedColors =
     if (useDarkTheme) buildDarkWizhyExtendedColors(accentTheme)
-    else buildLightWizhyExtendedColors(accentTheme)
+    else buildLightWizhyExtendedColors(accentTheme, lightPalette)
 
   CompositionLocalProvider(LocalWizhyColors provides extendedColors) {
     MaterialTheme(

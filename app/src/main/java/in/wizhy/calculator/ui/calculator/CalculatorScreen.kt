@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -327,6 +330,7 @@ fun CalculatorScreen(
         CalculatorDisplay(
           state = state,
           onCopy = ::copyResult,
+          onCursorPositionChange = viewModel::onCursorPositionChange,
           modifier =
             Modifier.fillMaxWidth()
               .height(displayHeightDp)
@@ -569,11 +573,15 @@ private fun UtilityStripAction(
 private fun CalculatorDisplay(
   state: CalculatorUiState,
   onCopy: () -> Unit,
+  onCursorPositionChange: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val extended = WizhyTheme.colors
   val exprText = state.expression
   val isEvaluated = state.isJustEvaluated
+  val clampedCursor = state.cursorPosition.coerceIn(0, exprText.length)
+  val density = LocalDensity.current
+  var exprTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
   // Blinking orange vertical cursor
   val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
@@ -630,44 +638,80 @@ private fun CalculatorDisplay(
     )
 
   Column(
-    modifier =
-      modifier
-        .clickable { onCopy() }
-        .padding(horizontal = 8.dp, vertical = 4.dp),
+    modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
     verticalArrangement = Arrangement.Bottom,
     horizontalAlignment = Alignment.End,
   ) {
-    // Expression line + blinking orange cursor
+    // Tappable expression line with exact movable orange cursor (never opens system keyboard)
     Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.End,
-      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true),
+      modifier =
+        Modifier.fillMaxWidth()
+          .horizontalScroll(rememberScrollState(), reverseScrolling = true),
     ) {
-      if (exprText.isNotEmpty()) {
-        Text(
-          text = exprText,
-          style = MaterialTheme.typography.displayLarge,
-          fontSize = exprFontSize.sp,
-          lineHeight = (exprFontSize + 6f).sp,
-          fontWeight = FontWeight.Normal,
-          color = exprColor,
-          maxLines = 1,
-          softWrap = false,
-        )
-      }
-      if (!isEvaluated) {
-        Spacer(modifier = Modifier.width(2.dp))
+      if (exprText.isEmpty()) {
+        if (!isEvaluated) {
+          Box(
+            modifier =
+              Modifier.width(2.dp)
+                .height((exprFontSize * 0.92f).dp)
+                .graphicsLayer { alpha = cursorAlpha }
+                .background(extended.cursorColor),
+          )
+        }
+      } else {
         Box(
           modifier =
-            Modifier.width(2.dp)
-              .height((exprFontSize * 0.92f).dp)
-              .graphicsLayer { alpha = cursorAlpha }
-              .background(extended.cursorColor),
-        )
+            Modifier.pointerInput(exprText) {
+              detectTapGestures { offset ->
+                val layout = exprTextLayout ?: return@detectTapGestures
+                val tappedOffset = layout.getOffsetForPosition(offset)
+                onCursorPositionChange(tappedOffset)
+              }
+            },
+        ) {
+          Text(
+            text = exprText,
+            style = MaterialTheme.typography.displayLarge,
+            fontSize = exprFontSize.sp,
+            lineHeight = (exprFontSize + 6f).sp,
+            fontWeight = FontWeight.Normal,
+            color = exprColor,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { exprTextLayout = it },
+          )
+          if (!isEvaluated) {
+            val cursorX =
+              exprTextLayout
+                ?.getCursorRect(clampedCursor)
+                ?.left
+                ?: with(density) { 0.dp.toPx() }
+            val cursorHeightDp = (exprFontSize * 0.92f).dp
+            val lineCenterOffsetY =
+              with(density) {
+                val boxH = exprTextLayout?.size?.height?.toFloat() ?: 0f
+                val cH = cursorHeightDp.toPx()
+                ((boxH - cH) / 2f).coerceAtLeast(0f)
+              }
+            Box(
+              modifier =
+                Modifier.width(2.dp)
+                  .height(cursorHeightDp)
+                  .graphicsLayer {
+                    translationX = cursorX
+                    translationY = lineCenterOffsetY
+                    alpha = cursorAlpha
+                  }
+                  .background(extended.cursorColor),
+            )
+          }
+        }
       }
     }
 
-    // Live preview or promoted final result
+    // Live preview or promoted final result (tap to copy)
     val showResultLine =
       state.errorMessage != null ||
         isEvaluated ||
@@ -680,12 +724,15 @@ private fun CalculatorDisplay(
         style = MaterialTheme.typography.displayMedium,
         fontSize = resultFontSize.sp,
         lineHeight = (resultFontSize + 6f).sp,
-        fontWeight = if (isEvaluated) FontWeight.Normal else FontWeight.Normal,
+        fontWeight = FontWeight.Normal,
         color = if (state.errorMessage != null) MaterialTheme.colorScheme.error else resultColor,
         textAlign = TextAlign.End,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true),
+        modifier =
+          Modifier.fillMaxWidth()
+            .clickable { onCopy() }
+            .horizontalScroll(rememberScrollState(), reverseScrolling = true),
       )
     }
   }

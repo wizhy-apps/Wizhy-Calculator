@@ -4,6 +4,27 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — 4-Key Utility Strip, Copyright-Safe Top Icons, & Updated Overflow Menu
+
+### Summary
+Added a compact tinted 4-key utility strip above the keypad, replaced the top-bar Sci and Unit Converter icons with copyright-safe originals (`ƒ(x)`/`123` and `⇄`), and moved History out of the `⋮` overflow menu in favor of `Settings` + `About`.
+
+### Features Added
+- **4-Key Utility Strip:** `[ History | ± | ( ) Smart Brackets | Copy ]` anchored right above the keypad (`42.dp` height, gray `#222126` in Dark mode, soft light sky blue `#EBF4FF` in Light mode). Glides purely on GPU alongside the display during Basic ↔ Scientific morph.
+- **`onSmartParenthesis()`** in `CalculatorViewModel.kt`: inserts `)` when there is an unclosed `(` after a value token, otherwise inserts `(`.
+- **About Dialog:** Opened from `⋮ → About` displaying app version, Wizhy Studio attribution, and offline-first summary.
+
+### Features Changed
+- **Top Bar Icons:** Replaced `√π/e=` with custom **`ƒ(x)` / `123`** and `GridView` with **`Icons.Outlined.SwapHoriz` (`⇄`)**.
+- **Overflow Menu (`⋮`):** Removed `History`; now contains **`Settings`** and **`About`**.
+- **Theme Tokens:** Added `utilityStripBg` to `WizhyExtendedColors` (extensible for future accent color packs).
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 1m 8s`**.
+- Installed on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+---
+
 ## [2026-12-22] — Fix Basic ↔ Scientific Morph Animation Lag (Zero-Recomposition GPU Layer)
 
 ### Summary

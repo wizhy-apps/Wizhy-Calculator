@@ -43,6 +43,7 @@ data class WizhyExtendedColors(
   val glassSurface: Color,
   val glassBorder: Color,
   val menuSurface: Color,
+  val utilityStripBg: Color,
   val scrim: Color,
 )
 
@@ -72,6 +73,7 @@ fun buildLightWizhyExtendedColors(
     glassSurface = WizhyLightSurface,
     glassBorder = WizhyLightBorder,
     menuSurface = WizhyLightSurface,
+    utilityStripBg = WizhyLightUtilityStrip,
     scrim = Color(0x66000000),
   )
 
@@ -101,6 +103,7 @@ fun buildDarkWizhyExtendedColors(
     glassSurface = WizhyDarkSurface,
     glassBorder = WizhyDarkBorder,
     menuSurface = Color(0xFF2C2B2E),
+    utilityStripBg = WizhyDarkUtilityStrip,
     scrim = Color(0x99000000),
   )
 

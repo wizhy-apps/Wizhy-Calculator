@@ -351,6 +351,30 @@ class CalculatorViewModel(
     }
   }
 
+  /**
+   * Smart single-key bracket toggle: inserts ")" when there is an unclosed "("
+   * after a value token, otherwise inserts "(".
+   */
+  fun onSmartParenthesis() {
+    _uiState.update { state ->
+      val baseExpr = if (state.isJustEvaluated) "" else state.expression
+      val openCount = baseExpr.count { it == '(' }
+      val closeCount = baseExpr.count { it == ')' }
+      val last = baseExpr.lastOrNull()
+      val canClose =
+        openCount > closeCount &&
+          last != null &&
+          (last.isDigit() || last == ')' || last == '%' || last == '!' || last == 'π' || last == 'e')
+      val nextExpr =
+        when {
+          canClose -> baseExpr + ")"
+          baseExpr.isNotEmpty() && baseExpr.last() == '.' -> baseExpr.dropLast(1) + "("
+          else -> baseExpr + "("
+        }
+      updateWithPreview(state, nextExpr, isJustEvaluated = false)
+    }
+  }
+
   fun onPercent() {
     _uiState.update { state ->
       val baseExpr =

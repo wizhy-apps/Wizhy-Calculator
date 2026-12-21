@@ -27,10 +27,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +71,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.wizhy.calculator.BuildConfig
 import `in`.wizhy.calculator.domain.math.AngleMode
 import `in`.wizhy.calculator.ui.components.GlowingKeyCap
 import `in`.wizhy.calculator.ui.components.GlowingKeyVariant
@@ -105,6 +111,7 @@ fun CalculatorScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   var menuExpanded by remember { mutableStateOf(false) }
+  var showAboutDialog by remember { mutableStateOf(false) }
 
   val glowController = rememberKeypadGlowController(enabled = state.keyGlowEnabled)
 
@@ -143,7 +150,7 @@ fun CalculatorScreen(
           .padding(innerPadding)
           .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-      // Clean top bar (Option 1: no mini-window icon)
+      // Clean top bar (copyright-safe original icons: A = ƒ(x)/123, 1 = ⇄, ⋮ = Settings/About)
       Row(
         modifier = Modifier.fillMaxWidth().height(48.dp),
         horizontalArrangement = Arrangement.End,
@@ -154,12 +161,13 @@ fun CalculatorScreen(
           modifier = Modifier.semantics { contentDescription = "Toggle scientific mode" },
         ) {
           Text(
-            text = if (state.isScientificExpanded) "+−\n×=" else "√π\ne=",
-            style = MaterialTheme.typography.labelSmall,
-            lineHeight = 10.sp,
-            fontWeight = FontWeight.Medium,
+            text = if (state.isScientificExpanded) "123" else "ƒ(x)",
+            style = MaterialTheme.typography.titleMedium,
+            fontSize = if (state.isScientificExpanded) 14.sp else 16.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
+            maxLines = 1,
           )
         }
         IconButton(
@@ -167,7 +175,7 @@ fun CalculatorScreen(
           modifier = Modifier.semantics { contentDescription = "Open unit converter" },
         ) {
           Icon(
-            imageVector = Icons.Outlined.GridView,
+            imageVector = Icons.Outlined.SwapHoriz,
             contentDescription = "Unit converter",
             tint = MaterialTheme.colorScheme.onBackground,
           )
@@ -192,30 +200,6 @@ fun CalculatorScreen(
             DropdownMenuItem(
               text = {
                 Text(
-                  text = "History",
-                  style = MaterialTheme.typography.bodyLarge,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-              },
-              leadingIcon = {
-                Icon(
-                  imageVector = Icons.Outlined.History,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.onSurface,
-                )
-              },
-              onClick = {
-                menuExpanded = false
-                onOpenHistory()
-              },
-            )
-            HorizontalDivider(
-              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-              modifier = Modifier.padding(horizontal = 12.dp),
-            )
-            DropdownMenuItem(
-              text = {
-                Text(
                   text = "Settings",
                   style = MaterialTheme.typography.bodyLarge,
                   color = MaterialTheme.colorScheme.onSurface,
@@ -231,6 +215,30 @@ fun CalculatorScreen(
               onClick = {
                 menuExpanded = false
                 onOpenSettings()
+              },
+            )
+            HorizontalDivider(
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+              modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = "About",
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Outlined.Info,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurface,
+                )
+              },
+              onClick = {
+                menuExpanded = false
+                showAboutDialog = true
               },
             )
           }
@@ -256,9 +264,12 @@ fun CalculatorScreen(
         val areaW = constraints.maxWidth.toFloat()
         val areaH = constraints.maxHeight.toFloat()
 
-        // Reserve top space so display always stays visible above the 7-row scientific grid
-        val minDisplayH = with(density) { 128.dp.toPx() }
-        val maxKeypadH = (areaH - minDisplayH).coerceAtLeast(with(density) { 260.dp.toPx() })
+        // Reserve top space for display + compact 4-key utility strip
+        val minDisplayH = with(density) { 108.dp.toPx() }
+        val utilityStripH = with(density) { 42.dp.toPx() }
+        val utilityGapPx = with(density) { 6.dp.toPx() }
+        val maxKeypadH =
+          (areaH - minDisplayH - utilityStripH - utilityGapPx).coerceAtLeast(with(density) { 240.dp.toPx() })
 
         val basicGap = with(density) { 10.dp.toPx() }
         val sciGap = with(density) { 7.dp.toPx() }
@@ -282,8 +293,10 @@ fun CalculatorScreen(
         val sciOriginY = areaH - sciTotalH
 
         val sharedTargetScale = if (basicSize > 0f) sciSize / basicSize else 1f
-        val displayHeightDp = with(density) { (areaH - sciTotalH - 8f).coerceAtLeast(minDisplayH).toDp() }
+        val displayHeightDp =
+          with(density) { (areaH - sciTotalH - utilityStripH - utilityGapPx - 4f).coerceAtLeast(minDisplayH).toDp() }
         val displayDropPx = (sciTotalH - basicTotalH).coerceAtLeast(0f)
+        val stripBaseTopPx = (areaH - sciTotalH - utilityStripH - utilityGapPx).coerceAtLeast(minDisplayH)
 
         // Frameless Display: fixed measurement, GPU-only vertical glide when toggling Basic ↔ Sci
         CalculatorDisplay(
@@ -297,6 +310,71 @@ fun CalculatorScreen(
                 translationY = (1f - sciProgressState.value) * displayDropPx
               },
         )
+
+        // Compact 4-Key Utility Strip: [ History | ± | () | Copy ] — tinted gray (Dark) / sky blue (Light)
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(42.dp)
+              .align(Alignment.TopCenter)
+              .graphicsLayer {
+                translationY = stripBaseTopPx + (1f - sciProgressState.value) * displayDropPx
+              }
+              .clip(RoundedCornerShape(14.dp))
+              .background(WizhyTheme.colors.utilityStripBg)
+              .padding(horizontal = 8.dp),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          UtilityStripAction(
+            contentDescription = "History",
+            onClick = { tap(onOpenHistory) },
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.History,
+              contentDescription = "History",
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+              modifier = Modifier.size(20.dp),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Toggle sign",
+            onClick = { tap(viewModel::onToggleSign) },
+            modifier = Modifier.weight(1f),
+          ) {
+            Text(
+              text = "±",
+              fontSize = 19.sp,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Smart brackets",
+            onClick = { tap(viewModel::onSmartParenthesis) },
+            modifier = Modifier.weight(1f),
+          ) {
+            Text(
+              text = "( )",
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            )
+          }
+          UtilityStripAction(
+            contentDescription = "Copy result",
+            onClick = { tap(::copyResult) },
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.ContentCopy,
+              contentDescription = "Copy result",
+              tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+              modifier = Modifier.size(19.dp),
+            )
+          }
+        }
 
         // Zero-recomposition GPU morph Layout: every key is measured ONCE at its fixed size
         // and smoothly translated, scaled, and faded inside placeWithLayer!
@@ -405,6 +483,55 @@ fun CalculatorScreen(
         }
       }
     }
+  }
+
+  if (showAboutDialog) {
+    AlertDialog(
+      onDismissRequest = { showAboutDialog = false },
+      containerColor = WizhyTheme.colors.cardSurface,
+      title = {
+        Text(
+          text = "Wizhy Calculator",
+          color = MaterialTheme.colorScheme.onSurface,
+          fontWeight = FontWeight.SemiBold,
+        )
+      },
+      text = {
+        Text(
+          text =
+            "Version ${BuildConfig.VERSION_NAME}\n" +
+              "Built by Wizhy Studio\n\n" +
+              "Fast, clean, offline-first calculator with scientific mode, unit & currency converters, number systems, and financial tools.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      },
+      confirmButton = {
+        TextButton(onClick = { showAboutDialog = false }) {
+          Text("OK", color = WizhyTheme.colors.accent)
+        }
+      },
+    )
+  }
+}
+
+@Composable
+private fun UtilityStripAction(
+  contentDescription: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Box(
+    modifier =
+      modifier
+        .height(38.dp)
+        .clip(RoundedCornerShape(10.dp))
+        .clickable(onClick = onClick)
+        .semantics { this.contentDescription = contentDescription },
+    contentAlignment = Alignment.Center,
+  ) {
+    content()
   }
 }
 

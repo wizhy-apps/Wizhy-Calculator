@@ -18,6 +18,8 @@ val WizhyDarkPrimary = Color(0xFFF08F3A)
 val WizhyDarkSecondary = Color(0xFFF59A4B)
 val WizhyDarkEquals = Color(0xFFF08F3A)
 val WizhyDarkError = Color(0xFFFF6B6B)
+val WizhyDarkMenuSurface = Color(0xFF2C2B2E)
+val WizhyDarkUtilityStrip = Color(0xFF222126) // Subtle gray tint against #161518 obsidian bg
 val WizhyDarkSuccess = Color(0xFF4CC38A)
 
 // Reference-Matched Light Theme Palette (Clean White + Warm Orange Accent)
@@ -37,3 +39,4 @@ val WizhyLightSecondary = Color(0xFFF59A4B)
 val WizhyLightEquals = Color(0xFFF08F3A)
 val WizhyLightError = Color(0xFFD32F2F)
 val WizhyLightSuccess = Color(0xFF247A54)
+val WizhyLightUtilityStrip = Color(0xFFEBF4FF) // Soft light sky blue matching Dribbble reference

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
@@ -589,7 +591,10 @@ private fun CalculatorDisplay(
   val isEvaluated = state.isJustEvaluated
   val clampedCursor = state.cursorPosition.coerceIn(0, exprText.length)
   val density = LocalDensity.current
+  val haptics = LocalHapticFeedback.current
   var exprTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+  var isDraggingCursor by remember { mutableStateOf(false) }
+  var dragPointerX by remember { mutableStateOf(0f) }
 
   // Blinking orange vertical cursor
   val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
@@ -677,6 +682,41 @@ private fun CalculatorDisplay(
                 val tappedOffset = layout.getOffsetForPosition(offset)
                 onCursorPositionChange(tappedOffset.coerceIn(0, exprText.length))
               }
+            }.pointerInput(exprText, state.hapticEnabled) {
+              detectHorizontalDragGestures(
+                onDragStart = { startOffset ->
+                  val layout = exprTextLayout ?: return@detectHorizontalDragGestures
+                  isDraggingCursor = true
+                  val maxW = layout.size.width.toFloat().coerceAtLeast(0f)
+                  dragPointerX = startOffset.x.coerceIn(0f, maxW)
+                  val idx =
+                    layout.getOffsetForPosition(Offset(dragPointerX, startOffset.y))
+                      .coerceIn(0, exprText.length)
+                  if (idx != state.cursorPosition) {
+                    onCursorPositionChange(idx)
+                    if (state.hapticEnabled) {
+                      haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                  }
+                },
+                onDragEnd = { isDraggingCursor = false },
+                onDragCancel = { isDraggingCursor = false },
+                onHorizontalDrag = { change, dragAmount ->
+                  val layout = exprTextLayout ?: return@detectHorizontalDragGestures
+                  change.consume()
+                  val maxW = layout.size.width.toFloat().coerceAtLeast(0f)
+                  dragPointerX = (change.position.x).coerceIn(0f, maxW)
+                  val idx =
+                    layout.getOffsetForPosition(Offset(dragPointerX, change.position.y))
+                      .coerceIn(0, exprText.length)
+                  if (idx != state.cursorPosition) {
+                    onCursorPositionChange(idx)
+                    if (state.hapticEnabled) {
+                      haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                  }
+                },
+              )
             },
         ) {
           Text(
@@ -692,13 +732,19 @@ private fun CalculatorDisplay(
           )
           if (!isEvaluated) {
             val layout = exprTextLayout
-            val cursorX =
+            val targetCursorX =
               if (layout != null) {
                 val safeIndex = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
                 layout.getCursorRect(safeIndex).left
               } else {
                 0f
               }
+            val displayCursorX by
+              animateFloatAsState(
+                targetValue = if (isDraggingCursor) dragPointerX else targetCursorX,
+                animationSpec = tween(durationMillis = if (isDraggingCursor) 0 else 75),
+                label = "cursorSlideX",
+              )
             val cursorHeightDp = (exprFontSize * 0.92f).dp
             val lineCenterOffsetY =
               with(density) {
@@ -706,16 +752,35 @@ private fun CalculatorDisplay(
                 val cH = cursorHeightDp.toPx()
                 ((boxH - cH) / 2f).coerceAtLeast(0f)
               }
+            val handleSizePx = with(density) { 10.dp.toPx() }
+            val cursorWidthPx = with(density) { 2.5.dp.toPx() }
+            val activeAlpha = if (isDraggingCursor) 1f else cursorAlpha
+
+            // Vertical orange cursor line (stays solid while dragging)
             Box(
               modifier =
-                Modifier.width(2.dp)
+                Modifier.width(if (isDraggingCursor) 2.5.dp else 2.dp)
                   .height(cursorHeightDp)
                   .graphicsLayer {
-                    translationX = cursorX
+                    translationX = displayCursorX
                     translationY = lineCenterOffsetY
-                    alpha = cursorAlpha
+                    alpha = activeAlpha
                   }
                   .background(extended.cursorColor),
+            )
+            // Subtle teardrop handle dot at bottom tip so dragging is visually obvious
+            Box(
+              modifier =
+                Modifier.size(10.dp)
+                  .graphicsLayer {
+                    translationX = displayCursorX - (handleSizePx - cursorWidthPx) / 2f
+                    translationY =
+                      lineCenterOffsetY + with(density) { cursorHeightDp.toPx() } - (handleSizePx * 0.25f)
+                    scaleX = if (isDraggingCursor) 1.3f else 1f
+                    scaleY = if (isDraggingCursor) 1.3f else 1f
+                    alpha = if (isDraggingCursor) 1f else 0.72f
+                  }
+                  .background(extended.cursorColor, CircleShape),
             )
           }
         }

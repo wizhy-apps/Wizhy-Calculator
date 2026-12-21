@@ -4,6 +4,21 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-22] — Draggable Expression Cursor with Handle Dot
+
+### Summary
+Added smooth horizontal drag-to-scrub cursor positioning across the expression display with a subtle orange bottom handle dot and per-character haptic feedback.
+
+### Features Added
+- **Horizontal Drag Cursor (`CalculatorDisplay`):** Added `detectHorizontalDragGestures` so dragging anywhere across the expression smoothly glides the solid orange cursor line across characters, triggering subtle haptics on each character crossing and snapping to the exact character boundary on release.
+- **Cursor Handle Dot:** Added a `10.dp` orange handle dot at the bottom of the cursor line (scales to `1.3×` while dragging) so dragging is visually intuitive.
+
+### Verification
+- `.\gradlew.bat :app:assembleDebug --no-daemon`: **`BUILD SUCCESSFUL in 44s`**.
+- Installed and launched on `SM_M515F` (`10.216.171.78:35827`): **`Success`**.
+
+---
+
 ## [2026-12-22] — Fix Utility Row Tap Hit-Testing, `(n)` Sign Toggle, & Status Bar Icon Contrast
 
 ### Summary

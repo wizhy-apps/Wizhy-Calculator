@@ -4,6 +4,24 @@ All notable changes to **Wizhy Calculator** are documented chronologically in th
 
 ---
 
+## [2026-12-23] — Phase 3: Surgical Dead-Code Removal & Performance Optimization
+
+### Summary
+Removed orphaned UI files and dead properties/methods/resources, cleaned up `app/build.gradle.kts`, fixed a stale haptic closure bug, and applied targeted CPU/RAM optimizations for smoother idle behavior and lower cold-start overhead.
+
+### Changes
+- **Orphaned Files Deleted:** `ConverterScreen.kt`, `CalculatorKeyButton.kt`, `WizhyScreenHeader.kt`.
+- **Dead Code Removed:** Unused `selectedIcon`/`unselectedIcon` properties & icon imports in `WizhyDestination.kt`; unused `localRadius` state in `GlowingKeyCap.kt`; dead `onPowerSquare()`, `onReciprocal()`, `onSciNotation()`, `onComma()` in `CalculatorViewModel.kt`; dead `updateInput()`, `setPrecision()` in `ConverterViewModel.kt`; 4 unused colors in `colors.xml` (`wizhy_primary`, `wizhy_secondary`, `wizhy_background_dark`, `white`).
+- **Build & Repo Cleanup:** Removed commented-out AI Studio deps and added `packaging.resources.excludes` + `androidResources.localeFilters = listOf("en")` in `app/build.gradle.kts` (preserving `signingConfigs` & `buildConfig`); added `backup_*/` and `*.zip` to `.gitignore`.
+- **Bug Fix & CPU/RAM Optimizations:**
+  - Fixed stale `tap` closure capturing old `hapticEnabled` in `CalculatorScreen.kt` via `rememberUpdatedState`.
+  - Replaced `mutableStateOf(0f)` with `mutableFloatStateOf(0f)` and replaced continuous `rememberInfiniteTransition("cursorBlink")` with a lightweight `LaunchedEffect` boolean blink toggle (550 ms).
+  - Hoisted `Regex` instances in `CalculatorViewModel.onToggleSign()` to `companion object`.
+  - Converted `GlowingKeyCap.kt` static `Brush` allocations from `drawBehind` to `drawWithCache`.
+  - Scoped `ConverterViewModel`, `ToolsViewModel`, `HistoryViewModel`, and `SettingsViewModel` to their respective `NavHost` `composable(...)` destinations instead of eagerly creating all 5 ViewModels at cold start.
+
+---
+
 ## [2026-12-22] — Draggable Expression Cursor with Handle Dot
 
 ### Summary

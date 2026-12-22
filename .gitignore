@@ -18,6 +18,8 @@ local.properties
 *.jks
 *.keystore
 *.bak
+*.zip
 debug.keystore
 backups/
+backup_*/
 Archive/

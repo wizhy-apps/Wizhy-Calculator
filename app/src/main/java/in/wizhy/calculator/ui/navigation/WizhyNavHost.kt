@@ -7,14 +7,22 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import `in`.wizhy.calculator.di.AppContainer
+import `in`.wizhy.calculator.domain.converter.UnitCategory
 import `in`.wizhy.calculator.ui.calculator.CalculatorScreen
 import `in`.wizhy.calculator.ui.calculator.CalculatorViewModel
 import `in`.wizhy.calculator.ui.converter.ConverterDetailScreen
@@ -24,14 +32,22 @@ import `in`.wizhy.calculator.ui.history.HistoryScreen
 import `in`.wizhy.calculator.ui.history.HistoryViewModel
 import `in`.wizhy.calculator.ui.settings.SettingsScreen
 import `in`.wizhy.calculator.ui.settings.SettingsViewModel
+import `in`.wizhy.calculator.ui.tools.ToolTab
 import `in`.wizhy.calculator.ui.tools.ToolsScreen
 import `in`.wizhy.calculator.ui.tools.ToolsViewModel
 
-private const val ROUTE_CONVERT_DETAIL = "convert_detail"
+private const val ARG_MODE = "mode"
+private const val ARG_CATEGORY = "category"
+private const val ARG_TAB = "tab"
+private const val MODE_CURRENCY = "currency"
+private const val MODE_NUMBER_SYSTEM = "number_system"
+private const val MODE_UNITS = "units"
+private const val ROUTE_CONVERT_DETAIL = "convert_detail?$ARG_MODE={$ARG_MODE}&$ARG_CATEGORY={$ARG_CATEGORY}"
+private const val ROUTE_TOOLS_WITH_TAB = "tools?$ARG_TAB={$ARG_TAB}"
 
 /**
  * Full-screen reference-matched navigation shell (no bottom bar).
- * Uses smooth horizontal slide transitions matching the reference calculator video.
+ * Secondary ViewModels are scoped to their destinations so cold start only creates CalculatorViewModel.
  */
 @Composable
 fun WizhyAppShell(
@@ -45,32 +61,6 @@ fun WizhyAppShell(
         CalculatorViewModel.provideFactory(
           historyRepository = appContainer.historyRepository,
           preferencesRepository = appContainer.preferencesRepository,
-        ),
-    )
-  val converterViewModel: ConverterViewModel =
-    viewModel(
-      factory =
-        ConverterViewModel.provideFactory(
-          historyRepository = appContainer.historyRepository,
-          preferencesRepository = appContainer.preferencesRepository,
-        ),
-    )
-  val toolsViewModel: ToolsViewModel =
-    viewModel(
-      factory =
-        ToolsViewModel.provideFactory(
-          historyRepository = appContainer.historyRepository,
-          preferencesRepository = appContainer.preferencesRepository,
-        ),
-    )
-  val historyViewModel: HistoryViewModel =
-    viewModel(factory = HistoryViewModel.provideFactory(appContainer.historyRepository))
-  val settingsViewModel: SettingsViewModel =
-    viewModel(
-      factory =
-        SettingsViewModel.provideFactory(
-          preferencesRepository = appContainer.preferencesRepository,
-          historyRepository = appContainer.historyRepository,
         ),
     )
 
@@ -127,32 +117,97 @@ fun WizhyAppShell(
       UnitConverterGridScreen(
         onBack = { navController.popBackStack() },
         onOpenCurrency = {
-          converterViewModel.openCurrency()
-          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+          navController.navigate("convert_detail?$ARG_MODE=$MODE_CURRENCY") { launchSingleTop = true }
         },
         onOpenNumberSystem = {
-          converterViewModel.openNumberSystem()
-          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+          navController.navigate("convert_detail?$ARG_MODE=$MODE_NUMBER_SYSTEM") { launchSingleTop = true }
         },
         onOpenUnitCategory = { category ->
-          converterViewModel.selectCategory(category)
-          navController.navigate(ROUTE_CONVERT_DETAIL) { launchSingleTop = true }
+          navController.navigate("convert_detail?$ARG_MODE=$MODE_UNITS&$ARG_CATEGORY=${category.name}") {
+            launchSingleTop = true
+          }
         },
         onOpenTool = { tab ->
-          toolsViewModel.selectTab(tab)
-          navController.navigate(WizhyDestination.TOOLS.route) { launchSingleTop = true }
+          navController.navigate("tools?$ARG_TAB=${tab.name}") { launchSingleTop = true }
         },
       )
     }
 
-    composable(ROUTE_CONVERT_DETAIL) {
+    composable(
+      route = ROUTE_CONVERT_DETAIL,
+      arguments =
+        listOf(
+          navArgument(ARG_MODE) {
+            type = NavType.StringType
+            defaultValue = MODE_UNITS
+          },
+          navArgument(ARG_CATEGORY) {
+            type = NavType.StringType
+            defaultValue = UnitCategory.LENGTH.name
+          },
+        ),
+    ) { backStackEntry ->
+      val converterViewModel: ConverterViewModel =
+        viewModel(
+          factory =
+            ConverterViewModel.provideFactory(
+              historyRepository = appContainer.historyRepository,
+              preferencesRepository = appContainer.preferencesRepository,
+            ),
+        )
+      val mode = backStackEntry.arguments?.getString(ARG_MODE)
+      val categoryName = backStackEntry.arguments?.getString(ARG_CATEGORY)
+      var initialized by rememberSaveable { mutableStateOf(false) }
+      LaunchedEffect(initialized) {
+        if (!initialized) {
+          when (mode) {
+            MODE_CURRENCY -> converterViewModel.openCurrency()
+            MODE_NUMBER_SYSTEM -> converterViewModel.openNumberSystem()
+            else -> {
+              val category =
+                categoryName?.let { runCatching { UnitCategory.valueOf(it) }.getOrNull() }
+                  ?: UnitCategory.LENGTH
+              converterViewModel.selectCategory(category)
+            }
+          }
+          initialized = true
+        }
+      }
       ConverterDetailScreen(
         viewModel = converterViewModel,
         onBack = { navController.popBackStack() },
       )
     }
 
-    composable(WizhyDestination.TOOLS.route) {
+    composable(
+      route = ROUTE_TOOLS_WITH_TAB,
+      arguments =
+        listOf(
+          navArgument(ARG_TAB) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+          },
+        ),
+    ) { backStackEntry ->
+      val toolsViewModel: ToolsViewModel =
+        viewModel(
+          factory =
+            ToolsViewModel.provideFactory(
+              historyRepository = appContainer.historyRepository,
+              preferencesRepository = appContainer.preferencesRepository,
+            ),
+        )
+      val tabName = backStackEntry.arguments?.getString(ARG_TAB)
+      var initialized by rememberSaveable { mutableStateOf(false) }
+      LaunchedEffect(initialized) {
+        if (!initialized) {
+          tabName?.let { runCatching { ToolTab.valueOf(it) }.getOrNull() }?.let { tab ->
+            toolsViewModel.selectTab(tab)
+          }
+          initialized = true
+        }
+      }
       ToolsScreen(
         viewModel = toolsViewModel,
         onBack = { navController.popBackStack() },
@@ -160,6 +215,8 @@ fun WizhyAppShell(
     }
 
     composable(WizhyDestination.HISTORY.route) {
+      val historyViewModel: HistoryViewModel =
+        viewModel(factory = HistoryViewModel.provideFactory(appContainer.historyRepository))
       HistoryScreen(
         viewModel = historyViewModel,
         onBack = { navController.popBackStack() },
@@ -179,6 +236,14 @@ fun WizhyAppShell(
     }
 
     composable(WizhyDestination.SETTINGS.route) {
+      val settingsViewModel: SettingsViewModel =
+        viewModel(
+          factory =
+            SettingsViewModel.provideFactory(
+              preferencesRepository = appContainer.preferencesRepository,
+              historyRepository = appContainer.historyRepository,
+            ),
+        )
       SettingsScreen(
         viewModel = settingsViewModel,
         onBack = { navController.popBackStack() },

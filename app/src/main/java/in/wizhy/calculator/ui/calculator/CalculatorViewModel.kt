@@ -232,30 +232,8 @@ class CalculatorViewModel(
     insertTokenAtCursor(symbol)
   }
 
-  fun onPowerSquare() {
-    _uiState.update { state ->
-      val (left, right) =
-        if (state.isJustEvaluated && state.errorMessage == null) {
-          (state.lastExactResult ?: state.resultDisplay.replace(",", "")) to ""
-        } else {
-          splitAtCursor(state, freshIfEvaluated = false)
-        }
-      val last = left.lastOrNull() ?: return@update state
-      if (last.isDigit() || last == ')' || last == 'π' || last == 'e') {
-        val nextExpr = "$left^2$right"
-        updateWithPreview(state, nextExpr, left.length + 2, isJustEvaluated = false)
-      } else {
-        state
-      }
-    }
-  }
-
   fun onPowerY() {
     onOperator("^")
-  }
-
-  fun onReciprocal() {
-    insertTokenAtCursor("1÷(")
   }
 
   fun onFactorial() {
@@ -269,39 +247,6 @@ class CalculatorViewModel(
       val last = left.lastOrNull() ?: return@update state
       if (last.isDigit() || last == ')') {
         val nextExpr = "$left!$right"
-        updateWithPreview(state, nextExpr, left.length + 1, isJustEvaluated = false)
-      } else {
-        state
-      }
-    }
-  }
-
-  fun onSciNotation() {
-    _uiState.update { state ->
-      val (left, right) =
-        if (state.isJustEvaluated && state.errorMessage == null) {
-          (state.lastExactResult ?: state.resultDisplay.replace(",", "")) to ""
-        } else {
-          splitAtCursor(state, freshIfEvaluated = false)
-        }
-      val last = left.lastOrNull() ?: return@update state
-      if (last.isDigit()) {
-        val nextExpr = "${left}E$right"
-        updateWithPreview(state, nextExpr, left.length + 1, isJustEvaluated = false)
-      } else {
-        state
-      }
-    }
-  }
-
-  fun onComma() {
-    _uiState.update { state ->
-      val (left, right) = splitAtCursor(state, freshIfEvaluated = false)
-      val last = left.lastOrNull() ?: return@update state
-      if (left.count { it == '(' } > left.count { it == ')' } &&
-        (last.isDigit() || last == ')' || last == 'π' || last == 'e' || last == '!')
-      ) {
-        val nextExpr = "$left,$right"
         updateWithPreview(state, nextExpr, left.length + 1, isJustEvaluated = false)
       } else {
         state
@@ -388,16 +333,14 @@ class CalculatorViewModel(
         return@update updateWithPreview(state, right, 0, isJustEvaluated = false)
       }
 
-      val wrappedRegex = Regex("""\(−(\d+(?:\.\d+)?)\)$""")
-      val wrappedMatch = wrappedRegex.find(left)
+      val wrappedMatch = WRAPPED_NEG_PAREN_REGEX.find(left)
       if (wrappedMatch != null) {
         val num = wrappedMatch.groupValues[1]
         val newLeft = left.removeRange(wrappedMatch.range) + num
         return@update updateWithPreview(state, newLeft + right, newLeft.length, isJustEvaluated = false)
       }
 
-      val positiveParenRegex = Regex("""\((\d+(?:\.\d+)?)\)$""")
-      val positiveParenMatch = positiveParenRegex.find(left)
+      val positiveParenMatch = POSITIVE_PAREN_REGEX.find(left)
       if (positiveParenMatch != null) {
         val num = positiveParenMatch.groupValues[1]
         val newLeft = left.removeRange(positiveParenMatch.range) + "(−$num)"
@@ -660,6 +603,9 @@ class CalculatorViewModel(
   }
 
   companion object {
+    private val WRAPPED_NEG_PAREN_REGEX = Regex("""\(−(\d+(?:\.\d+)?)\)$""")
+    private val POSITIVE_PAREN_REGEX = Regex("""\((\d+(?:\.\d+)?)\)$""")
+
     fun provideFactory(
       historyRepository: HistoryRepository,
       preferencesRepository: PreferencesRepository,

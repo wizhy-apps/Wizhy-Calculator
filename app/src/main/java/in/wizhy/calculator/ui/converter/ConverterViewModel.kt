@@ -173,10 +173,6 @@ class ConverterViewModel(
     }
   }
 
-  fun updateInput(text: String) {
-    _uiState.update { recalculate(it.copy(inputText = text)) }
-  }
-
   fun clearInput() {
     _uiState.update { recalculate(it.copy(inputText = "")) }
   }
@@ -232,10 +228,6 @@ class ConverterViewModel(
           recalculate(state.copy(baseFrom = state.baseTo, baseTo = state.baseFrom))
       }
     }
-  }
-
-  fun setPrecision(precision: Int?) {
-    _uiState.update { recalculate(it.copy(precision = precision)) }
   }
 
   fun saveToHistory(): Boolean {

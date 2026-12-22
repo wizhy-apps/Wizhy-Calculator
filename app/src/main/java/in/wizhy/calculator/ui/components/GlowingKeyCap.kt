@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -79,7 +79,6 @@ fun GlowingKeyCap(
     )
 
   var localCenter by remember { mutableStateOf(Offset.Zero) }
-  var localRadius by remember { mutableStateOf(60f) }
 
   LaunchedEffect(isPressed) {
     if (isPressed && enabled && glowEnabled && glowController != null) {
@@ -123,99 +122,110 @@ fun GlowingKeyCap(
           val w = coords.size.width.toFloat()
           val h = coords.size.height.toFloat()
           localCenter = Offset(pos.x + w / 2f, pos.y + h / 2f)
-          localRadius = minOf(w, h) / 2f
         }
         .clip(shape)
-        .drawBehind {
+        .drawWithCache {
           val w = size.width
           val h = size.height
           val center = Offset(w / 2f, h / 2f)
           val radius = minOf(w, h) / 2f
-          val corner = if (isPill) CornerRadius(radius, radius) else CornerRadius(radius, radius)
+          val corner = CornerRadius(radius, radius)
+          val baseStrokePx = 1.dp.toPx()
+          val glowStrokeBoostPx = 0.9.dp.toPx()
 
-          val glowAmount =
-            if (glowEnabled && glowController != null) {
-              val queryCenter = keyCenterInKeypad ?: localCenter
-              maxOf(
-                if (isPressed) 1f else 0f,
-                glowController.intensityAt(queryCenter, radius),
+          val equalsBgBrush =
+            if (variant == GlowingKeyVariant.EQUALS) {
+              Brush.verticalGradient(
+                colors = listOf(extended.equalsKeyHighlight, extended.equalsKey),
+                startY = 0f,
+                endY = h,
               )
-            } else {
-              if (isPressed) 0.65f else 0f
-            }
+            } else null
 
-          if (variant == GlowingKeyVariant.EQUALS) {
-            drawRoundRect(
-              brush =
-                Brush.verticalGradient(
-                  colors = listOf(extended.equalsKeyHighlight, extended.equalsKey),
-                  startY = 0f,
-                  endY = h,
-                ),
-              cornerRadius = corner,
-            )
-            if (glowAmount > 0.01f) {
+          val keyFillBrush =
+            if (variant != GlowingKeyVariant.EQUALS) {
+              Brush.radialGradient(
+                colors = listOf(extended.keyCenter, extended.keyRim),
+                center = center,
+                radius = maxOf(w, h) * 0.62f,
+              )
+            } else null
+
+          onDrawBehind {
+            val glowAmount =
+              if (glowEnabled && glowController != null) {
+                val queryCenter = keyCenterInKeypad ?: localCenter
+                maxOf(
+                  if (isPressed) 1f else 0f,
+                  glowController.intensityAt(queryCenter, radius),
+                )
+              } else {
+                if (isPressed) 0.65f else 0f
+              }
+
+            if (variant == GlowingKeyVariant.EQUALS && equalsBgBrush != null) {
               drawRoundRect(
-                brush =
-                  Brush.radialGradient(
-                    colors =
-                      listOf(
-                        Color.White.copy(alpha = 0.34f * glowAmount),
-                        Color.Transparent,
-                      ),
-                    center = center,
-                    radius = radius * 1.15f,
-                  ),
+                brush = equalsBgBrush,
                 cornerRadius = corner,
               )
-            }
-          } else {
-            // Subtle radial disc fill (darker center → softly lit backlit rim)
-            drawRoundRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(extended.keyCenter, extended.keyRim),
-                  center = center,
-                  radius = maxOf(w, h) * 0.62f,
-                ),
-              cornerRadius = corner,
-            )
-
-            // Active touch & neighbor spillover radial backlight bloom
-            if (glowAmount > 0.01f) {
-              drawRoundRect(
-                brush =
-                  Brush.radialGradient(
-                    colors =
-                      listOf(
-                        extended.keyActiveGlow.copy(alpha = 0.08f * glowAmount),
-                        extended.keyActiveGlow.copy(alpha = 0.42f * glowAmount),
-                      ),
-                    center = center,
-                    radius = maxOf(w, h) * 0.56f,
-                  ),
-                cornerRadius = corner,
-              )
-            }
-
-            // Crisp luminous glass rim sheen (ambient + bright boost on active glow)
-            val rimAlphaBoost = glowAmount * 0.62f
-            drawRoundRect(
-              brush =
-                Brush.radialGradient(
-                  colors =
-                    listOf(
-                      Color.Transparent,
-                      extended.keyAmbientRim.copy(
-                        alpha = (extended.keyAmbientRim.alpha + rimAlphaBoost).coerceAtMost(0.85f),
-                      ),
+              if (glowAmount > 0.01f) {
+                drawRoundRect(
+                  brush =
+                    Brush.radialGradient(
+                      colors =
+                        listOf(
+                          Color.White.copy(alpha = 0.34f * glowAmount),
+                          Color.Transparent,
+                        ),
+                      center = center,
+                      radius = radius * 1.15f,
                     ),
-                  center = center,
-                  radius = maxOf(w, h) * 0.65f,
-                ),
-              cornerRadius = corner,
-              style = Stroke(width = (1.dp.toPx() + glowAmount * 0.9.dp.toPx())),
-            )
+                  cornerRadius = corner,
+                )
+              }
+            } else if (keyFillBrush != null) {
+              // Subtle radial disc fill (darker center → softly lit backlit rim)
+              drawRoundRect(
+                brush = keyFillBrush,
+                cornerRadius = corner,
+              )
+
+              // Active touch & neighbor spillover radial backlight bloom
+              if (glowAmount > 0.01f) {
+                drawRoundRect(
+                  brush =
+                    Brush.radialGradient(
+                      colors =
+                        listOf(
+                          extended.keyActiveGlow.copy(alpha = 0.08f * glowAmount),
+                          extended.keyActiveGlow.copy(alpha = 0.42f * glowAmount),
+                        ),
+                      center = center,
+                      radius = maxOf(w, h) * 0.56f,
+                    ),
+                  cornerRadius = corner,
+                )
+              }
+
+              // Crisp luminous glass rim sheen (ambient + bright boost on active glow)
+              val rimAlphaBoost = glowAmount * 0.62f
+              drawRoundRect(
+                brush =
+                  Brush.radialGradient(
+                    colors =
+                      listOf(
+                        Color.Transparent,
+                        extended.keyAmbientRim.copy(
+                          alpha = (extended.keyAmbientRim.alpha + rimAlphaBoost).coerceAtMost(0.85f),
+                        ),
+                      ),
+                    center = center,
+                    radius = maxOf(w, h) * 0.65f,
+                  ),
+                cornerRadius = corner,
+                style = Stroke(width = (baseStrokePx + glowAmount * glowStrokeBoostPx)),
+              )
+            }
           }
         }
         .clickable(

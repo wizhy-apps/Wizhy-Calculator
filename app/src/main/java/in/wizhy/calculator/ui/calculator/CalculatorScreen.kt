@@ -2,11 +2,7 @@ package `in`.wizhy.calculator.ui.calculator
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,10 +49,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +90,7 @@ import `in`.wizhy.calculator.ui.components.GlowingKeyCap
 import `in`.wizhy.calculator.ui.components.GlowingKeyVariant
 import `in`.wizhy.calculator.ui.components.rememberKeypadGlowController
 import `in`.wizhy.calculator.ui.theme.WizhyTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -261,13 +261,14 @@ fun CalculatorScreen(
 
       // Single fixed-constraint container: Display glides smoothly on GPU above the bottom-anchored keypad
       val isInv = state.isInverseSci
+      val currentTap by rememberUpdatedState<(action: () -> Unit) -> Unit>(::tap)
       val keys =
         remember(state.angleMode, isInv) {
           buildMorphKeys(
             angleMode = state.angleMode,
             isInverse = isInv,
             viewModel = viewModel,
-            tap = ::tap,
+            tap = { action -> currentTap(action) },
           )
         }
 
@@ -594,21 +595,23 @@ private fun CalculatorDisplay(
   val haptics = LocalHapticFeedback.current
   var exprTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
   var isDraggingCursor by remember { mutableStateOf(false) }
-  var dragPointerX by remember { mutableStateOf(0f) }
+  var dragPointerX by remember { mutableFloatStateOf(0f) }
 
-  // Blinking orange vertical cursor
-  val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
-  val cursorAlpha by
-    infiniteTransition.animateFloat(
-      initialValue = 1f,
-      targetValue = 0f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 550),
-          repeatMode = RepeatMode.Reverse,
-        ),
-      label = "cursorAlpha",
-    )
+  // Lightweight blinking orange vertical cursor (avoids spinning Choreographer every frame at idle)
+  var cursorVisible by remember { mutableStateOf(true) }
+  LaunchedEffect(isEvaluated, isDraggingCursor) {
+    if (isEvaluated || isDraggingCursor) {
+      cursorVisible = true
+      return@LaunchedEffect
+    }
+    while (true) {
+      cursorVisible = true
+      delay(550L)
+      cursorVisible = false
+      delay(550L)
+    }
+  }
+  val cursorAlpha = if (cursorVisible) 1f else 0f
 
   // Promote-on-equals color & size transitions
   val exprColor by
